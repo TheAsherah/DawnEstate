@@ -1,9 +1,9 @@
 import Script from "next/script";
-import "../components/style/globals.css"; // T2kd mn l-path dyal css
+import "../components/style/globals.css";
 import { Plus_Jakarta_Sans, Inter } from "next/font/google";
-import { ReduxProvider } from "@/redux/provider"; // Zidna Redux Provider
+import { ReduxProvider } from "@/redux/provider";
 import { ThemeProvider } from "@/components/ThemeProvider";
-import { LanguageProvider } from "@/i18n/LanguageContext";
+import ToastProvider from "@/components/ToastProvider";
 
 // Optimized Google Fonts
 const jakarta = Plus_Jakarta_Sans({
@@ -144,7 +144,10 @@ export default function RootLayout({ children }) {
         </Script>
 
         <ReduxProvider>
-          <ThemeProvider>{children}</ThemeProvider>
+          <ThemeProvider>
+            {children}
+            <ToastProvider />
+          </ThemeProvider>
         </ReduxProvider>
       </body>
     </html>

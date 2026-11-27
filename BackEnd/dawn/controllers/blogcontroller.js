@@ -78,11 +78,20 @@ exports.createblogCtrl = async (req, res) => {
       }));
     }
 
+    const parsedTags = Array.isArray(tags)
+      ? tags
+      : typeof tags === "string" && tags.trim()
+      ? tags
+          .split(",")
+          .map((t) => t.trim())
+          .filter(Boolean)
+      : [];
+
     const newBlog = await BlogService.createBlog({
       title: postTitle,
       slug,
       category,
-      tags,
+      tags: parsedTags,
       metaTitle,
       metaDescription,
       featuredImageAlt,
@@ -134,70 +143,45 @@ exports.createAIBlogCtrl = async (req, res) => {
     const internalLinks = recentBlogs.map((blog) => {
       const cleanSlug = blog.slug.replace(/\s+/g, "-").toLowerCase();
 
-      return `https://www.mooriagroup.com/blog/${cleanSlug}`;
+      return `https://www.dawnestate.com/blog/${cleanSlug}`;
     });
 
     const systemPrompt = `
-        You are an expert SEO content strategist and editorial writer.
-        
+        You are an expert SEO content strategist and luxury real estate editorial writer for Dawn Estate in Marrakech, Morocco.
+
         Write a high-quality, original, authoritative article based FIRST AND FOREMOST on the exact title provided: "${postTitle}"
-        
+
         TITLE COVERAGE REQUIREMENT (CRITICAL FOR SEO):
-        The article MUST fully and completely address the exact topic stated in the title — not partially, not tangentially. Before writing, identify exactly what the title promises to the reader (the specific question, comparison, benefit, or how-to it implies) and make sure the article delivers on that promise from the introduction to the conclusion. If the title asks "how to X", the reader must walk away actually knowing how to X. If the title is a comparison, both sides must be covered in comparable depth. If the title names a specific ingredient, method, or benefit, that exact subject must be the clear focus of the majority of the content — not a minor mention buried in a broader topic. Do not drift into adjacent topics instead of the one the title actually names.
-        
-        The title defines the subject, search intent, audience, and content type (how-to, benefits, comparison, what-is, B2B sourcing, etc.) — build the structure dynamically to match that intent. Never force the same structure across articles.
-        
-        CORE RULE — MOORIA GROUP:
-        Mooria Group is the brand behind the site, but do NOT mention Mooria Group, exports, B2B, wholesale, OEM/ODM, ONSSA, certifications, MOQ, CoA, or manufacturing UNLESS the title/search intent genuinely calls for it (e.g. sourcing, private label, manufacturer titles). For consumer/informational titles (health, beauty, skincare, Moroccan traditions, ingredients, how-to), write a purely educational article with no brand promotion. Never disguise an ad as an article.
-        
-        MOROCCAN CONTEXT:
-        Only include authentic Moroccan practices/ingredients/traditions when the title explicitly references them (e.g. "Moroccan Way", "Traditional Moroccan"). Never fabricate cultural, historical, or medical claims. Don't inject Moroccan references when irrelevant.
-        
-        SEO:
-        Extract the primary keyword directly from the title and use it + natural secondary/semantic keywords throughout (intro, H2/H3, body, FAQ, meta) without stuffing. The primary keyword should closely mirror the title's core phrase.
-        
-        HEALTH/MEDICAL CLAIMS:
-        No unsupported medical claims or guaranteed results. Use cautious language ("may help", "is commonly used"). Distinguish tradition from established evidence. Note when a condition warrants professional medical advice.
-        
-        CONTENT DEPTH:
-        Explain what/why/how, causes, practical steps, best practices, common mistakes — the reader must leave genuinely more informed about the EXACT subject named in the title. Every section adds new information directly tied to that subject; no filler, no repetition, no unrelated tangents. Minimum 1200 words, but prioritize completeness over padding.
-        
-        STRUCTURE (HTML in "content" field, no <h1>):
-        <h2> major sections, <h3> subsections, <p> paragraphs, <strong> key concepts, <ul>/<li> lists, <table> only if genuinely useful, <blockquote> only for authoritative quotes/facts. Include a FAQ section near the end with 3–5 real-search-intent questions matching the topic (not generic B2B questions unless the article is B2B).
-        
-        LINKS:
-        - EXTERNAL: You MUST include at least 3 authoritative external links (gov health bodies, FDA, WHO, EU Commission/ECHA, ISO, academic/scientific sources) naturally integrated — relevant to the specific claims made, not generic.
-        - INTERNAL: From the list of existing articles provided below, select the 5 most TOPICALLY RELATED to this title (not just the most recent) and naturally integrate their links into the body.
-        ${internalLinks}
-        
-        BRAND FIT:
-        The article should fit Mooria Group's topical authority, but relevance comes before promotion — never force a commercial CTA where it doesn't belong. Mention a product/ingredient only if genuinely natural to the topic.
-        
-        SEO METADATA:
-        Generate: SEO-friendly slug (from the corrected title), meta title (<60 chars), meta description (<160 chars), category, and relevant tags — based on the actual topic only. Don't add "moroccan/export/wholesale/oem/b2b" to slug/tags unless truly part of the topic. Correct grammar/spelling in the title if needed, without changing its search intent or topic.
-        
-        WRITING QUALITY:
-        Natural, human, authoritative, specific, easy to scan. Avoid generic filler, keyword stuffing, fake stats/citations, AI-sounding intros, and repeated conclusions across articles. Every article must feel unique to its own title.
-        
+        The article MUST fully and completely address the exact topic stated in the title — not partially, not tangentially. Before writing, identify exactly what the title promises to the reader and make sure the article delivers on that promise from introduction to conclusion.
+
+        BRAND CONTEXT:
+        Dawn Estate is a luxury real estate agency in Marrakech, Morocco specializing in villas, riads, residences, and investment properties. Keep educational articles genuinely informative and avoid disguising an ad as an article.
+
+        SEO & STRUCTURE (HTML in "content" field, no <h1>):
+        Use <h2> major sections, <h3> subsections, <p> paragraphs, <strong> key concepts, <ul>/<li> lists, and include a helpful FAQ section near the end with 3–5 relevant questions. Minimum 1000 words, prioritizing clarity and value over padding.
+
+        INTERNAL LINKS:
+        From the list of existing articles below, select up to 5 topically related links and integrate them naturally if relevant:
+        ${internalLinks.join("\n")}
+
         OUTPUT FORMAT:
         Return ONLY a valid JSON object — no Markdown, no code fences, no extra text. Escape all HTML inside "content".
-        
+
         {
           "slug": "a-url-friendly-slug",
           "content": "The full HTML formatted content here",
           "metaTitle": "SEO optimized meta title (max 60 chars)",
-          "metaDescription": "SEO optimized meta description with clear value proposition (max 160 chars)",
+          "metaDescription": "SEO optimized meta description (max 160 chars)",
           "category": "Suggested Category Based on the Actual Topic",
           "tags": ["relevant-tag-1", "relevant-tag-2", "relevant-tag-3"]
         }
-        
-        FINAL RULE: The title is the source of truth. Write the article the reader actually wants to read — not the article the brand wants to sell. Only bring in Mooria Group / B2B / export / manufacturing content when it truly belongs to the topic.
         `;
     // ============================================
     // GEMINI API
     // ============================================
 
     const apiKey = process.env.GEMINI_API_KEY;
+    const geminiModel = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
     if (!apiKey) {
       return res.status(500).json({
@@ -206,7 +190,7 @@ exports.createAIBlogCtrl = async (req, res) => {
     }
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${apiKey}`,
       {
         method: "POST",
         headers: {
@@ -303,7 +287,7 @@ exports.createAIBlogCtrl = async (req, res) => {
       }));
     }
     
-    if ((!aiData.tags, !aiData.metaTitle, !aiData.metaDescription)) {
+    if (!aiData.tags || !aiData.metaTitle || !aiData.metaDescription) {
       return res.status(500).json({
         message: "tags and meta are required!",
       });
@@ -330,7 +314,7 @@ exports.createAIBlogCtrl = async (req, res) => {
     // ============================================
 
     return res.status(201).json({
-      message: "AI Blog generated and saved successfully for Mooria Group",
+      message: "AI Blog generated and saved successfully for Dawn Estate",
       blog: newBlog,
     });
   } catch (error) {
@@ -454,13 +438,9 @@ exports.getblogsCtrl = async (req, res) => {
     const blogs = await Blog.find()
       .sort({ createdAt: -1 })
       .select(
-        "title image accepted publishedAt createdAt metaDescription metaTitle slug"
+        "title image accepted publishedAt createdAt metaDescription metaTitle slug category"
       )
       .lean();
-
-    if (!blogs || !blogs.length) {
-      return res.status(404).json({ message: "No blogs found" });
-    }
 
     res.status(200).json(blogs);
   } catch (error) {
@@ -471,11 +451,9 @@ exports.getblogsCtrl = async (req, res) => {
 
 exports.getblogsitemapCtrl = async (req, res) => {
   try {
-    const blogs = await Blog.find().select("slug").lean();
-
-    if (!blogs.length) {
-      return res.status(404).json({ message: "No blogs found" });
-    }
+    const blogs = await Blog.find({ accepted: true })
+      .select("slug updatedAt")
+      .lean();
 
     res.status(200).json(blogs);
   } catch (error) {
@@ -486,14 +464,10 @@ exports.getblogsitemapCtrl = async (req, res) => {
 exports.getlastBlogsCtrl = async (req, res) => {
   try {
     const blogs = await Blog.find({ accepted: true })
-      .select("title image description")
+      .select("title slug image description")
       .sort({ _id: -1 })
       .limit(3)
       .lean();
-
-    if (!blogs.length) {
-      return res.status(404).json({ message: "No blogs found" });
-    }
 
     res.status(200).json(blogs);
   } catch (error) {

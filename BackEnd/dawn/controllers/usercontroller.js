@@ -7,20 +7,20 @@ const { generateToken } = require("../utils/token");
 const bcrypt = require("bcrypt");
 
 exports.register = async (req, res) => {
-  const { name, email, password } = req.body;
+  const { name, fullName, email, password } = req.body;
+  const userName = name || fullName;
 
   try {
     // Validate the request body
-    if (!name || !email || !password) {
+    if (!userName || !email || !password) {
       return res.status(400).json({
-        error:
-          " name, email, password are required",
+        error: "name, email, password are required",
       });
     }
-    const newUser = await authService.registerUser(name, email, password);
+    const newUser = await authService.registerUser(userName, email, password);
 
     res.status(201).json({
-      message: "register successful. please loging now ",
+      message: "Registration successful. Please log in now.",
       newUser,
     });
   } catch (error) {
@@ -48,6 +48,7 @@ exports.login = async (req, res) => {
     const user = await authService.loginUser(email, password);
     const username = user.name;
     const adminId = user._id;
+    const role = user.role || (user.isadmin ? "super-admin" : "admin");
     const token = generateToken(user);
 
     return res.status(200).json({
@@ -55,6 +56,8 @@ exports.login = async (req, res) => {
       token,
       username,
       adminId,
+      role,
+      email: user.email,
     });
   } catch (error) {
     return res.status(400).json({ message: error.message });
@@ -68,6 +71,9 @@ exports.sendmailemail = async (req, res) => {
     return res.status(400).json({ message: "User email is required" });
   }
   const user = await Blogger.findOne({ email: email });
+  if (!user) {
+    return res.status(404).json({ message: "No user found with this email." });
+  }
 
   try {
     const existingOTP = await otp.findOne({ userId: user._id });

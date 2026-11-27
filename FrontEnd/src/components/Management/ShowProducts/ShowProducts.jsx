@@ -4,17 +4,23 @@ import {
   acceptPropertyAPI,
   getPropertiesAPI,
   rejectPropertyAPI,
+  updatePropertyAPI,
 } from "@/services/user.service";
+import { translations } from "@/i18n/translations";
+import { AVAILABILITY_STATUSES, STATUS_LABEL_KEYS } from "@/utils/propertyStatus";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
-import { FiEdit3, FiCheckCircle, FiTrash2, FiHome } from "react-icons/fi";
-// Jib l'composant dyal l'edit ila kan mwjod 3ndk
-import EditPropertyCMS from "./EditPropertyCMS"; 
+import { toast } from "react-toastify";
+import { FiEdit3, FiCheckCircle, FiTrash2 } from "react-icons/fi";
+import EditPropertyCMS from "./EditPropertyCMS";
 
 const ShowPropertyRequests = () => {
   const mode = useSelector((state) => state.theme?.mode) || "dark";
+  const language = useSelector((state) => state.lang?.language) || "en";
   const isDark = mode === "dark";
+  const t = (key) =>
+    translations[language]?.[key] || translations.en?.[key] || key;
 
   const [propertyData, setPropertyData] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -39,18 +45,38 @@ const ShowPropertyRequests = () => {
   const handleAccept = async (id) => {
     try {
       await acceptPropertyAPI(id);
+      toast.success("Property approved and published!");
       getAllPropertyRequests();
     } catch (err) {
+      toast.error("Failed to approve property");
       console.error(err);
     }
   };
 
   const handleDelete = async (id) => {
+    if (!window.confirm("Are you sure you want to delete this property?")) return;
     try {
       await rejectPropertyAPI(id);
+      toast.info("Property deleted");
       getAllPropertyRequests();
     } catch (err) {
+      toast.error("Failed to delete property");
       console.error(err);
+    }
+  };
+
+  const handleAvailabilityChange = async (id, availabilityStatus) => {
+    const previous = propertyData;
+    // Optimistic update, rolled back if the request fails.
+    setPropertyData((list) =>
+      list.map((p) => (p._id === id ? { ...p, availabilityStatus } : p))
+    );
+    try {
+      await updatePropertyAPI(id, { availabilityStatus });
+      toast.success(t(STATUS_LABEL_KEYS[availabilityStatus]));
+    } catch (err) {
+      setPropertyData(previous);
+      toast.error(err?.response?.data?.message || t("error"));
     }
   };
 
@@ -106,7 +132,7 @@ const ShowPropertyRequests = () => {
                 <div className="relative w-16 h-16 rounded-xl overflow-hidden border border-white/10 shrink-0">
                   <Image
                     fill
-                    src={property.mainImage?.url || "/placeholder.jpg"}
+                    src={property.mainImage?.url || "/hero-desktop.webp"}
                     alt={property.title}
                     className="object-cover"
                     unoptimized
@@ -125,7 +151,29 @@ const ShowPropertyRequests = () => {
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+              <div className="flex items-center gap-3 w-full sm:w-auto justify-end flex-wrap">
+                <select
+                  aria-label={t("availabilityStatusLabel")}
+                  value={property.availabilityStatus || "available"}
+                  onChange={(e) =>
+                    handleAvailabilityChange(property._id, e.target.value)
+                  }
+                  className={`px-3 py-2 rounded-xl border text-xs uppercase tracking-wider font-semibold outline-none cursor-pointer ${
+                    (property.availabilityStatus || "available") === "available"
+                      ? "border-emerald-500/30 text-emerald-400 bg-emerald-600/10"
+                      : "border-red-500/30 text-red-400 bg-red-600/10"
+                  }`}
+                >
+                  {AVAILABILITY_STATUSES.map((s) => (
+                    <option
+                      key={s}
+                      value={s}
+                      className={isDark ? "bg-zinc-900 text-white" : ""}
+                    >
+                      {t(STATUS_LABEL_KEYS[s])}
+                    </option>
+                  ))}
+                </select>
                 <button
                   onClick={() => handleEditClick(property._id)}
                   className="flex items-center gap-1.5 px-4 py-2 bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 border border-blue-500/30 rounded-xl text-xs uppercase tracking-wider font-semibold transition-all"

@@ -1,63 +1,31 @@
 import BlogPage from "@/components/blog/Blogpage";
 
 export const metadata = {
-  title: "Mooria Group Insights | Botanical Skincare & B2B Export Blog",
-
+  title: "Dawn Estate Journal | Marrakech Luxury Real Estate Insights",
   description:
-    "Explore global trade guides, organic formulation insights, and B2B export logistics for certified Moroccan Argan oil, botanical waters, and private label cosmetics.",
-
+    "Explore market insights, architectural guides, and investment perspectives for luxury villas, riads, and residences in Marrakech.",
   keywords: [
-    "Moroccan botanical wholesale",
-    "organic Argan oil export",
-    "private label skincare manufacturer",
-    "certified cosmetics Morocco",
-    "bulk botanical oils supplier",
-    "Mooria Group trade journal",
-    "B2B skincare export",
+    "Marrakech real estate blog",
+    "Luxury villas Marrakech",
+    "Morocco property investment",
+    "Dawn Estate journal",
   ],
-
-  authors: [{ name: "Mooria Group Trade Desk" }],
-  
+  authors: [{ name: "Dawn Estate Editorial" }],
   robots: {
     index: true,
     follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      "max-image-preview": "large",
-      "max-snippet": -1,
-      "max-video-preview": -1,
-    },
   },
-
   alternates: {
-    canonical: "https://www.mooriagroup.com/blog",
+    canonical: "https://www.dawnestate.com/blog",
   },
-
   openGraph: {
-    title: "Mooria Group Insights | Botanical Trade & Wholesale Export",
+    title: "Dawn Estate Journal | Marrakech Real Estate Insights",
     description:
-      "Industry analysis, private label guides, and certified supply chain practices for authentic Moroccan botanical lines.",
-    url: "https://www.mooriagroup.com/blog",
+      "Market analysis, buying guides, and architectural stories from Marrakech's luxury property market.",
+    url: "https://www.dawnestate.com/blog",
     type: "website",
     locale: "en_US",
-    siteName: "Mooria Group",
-    images: [
-      {
-        url: "https://www.mooriagroup.com/og-image.jpg",
-        width: 1200,
-        height: 630,
-        alt: "Mooria Group Insights - Certified Moroccan Botanical Export",
-      },
-    ],
-  },
-
-  twitter: {
-    card: "summary_large_image",
-    title: "Mooria Group Insights | B2B Botanical Export & Formulation",
-    description:
-      "Expert trade guides and market insights on wholesale Moroccan botanical oils and private label manufacturing.",
-    images: ["https://www.mooriagroup.com/og-image.jpg"],
+    siteName: "Dawn Estate",
   },
 };
 
@@ -66,33 +34,32 @@ const jsonLd = {
   "@graph": [
     {
       "@type": "Blog",
-      "@id": "https://www.mooriagroup.com/blog/#blog",
-      url: "https://www.mooriagroup.com/blog",
-      name: "Mooria Group Botanical Trade & Export Journal",
+      "@id": "https://www.dawnestate.com/blog/#blog",
+      url: "https://www.dawnestate.com/blog",
+      name: "Dawn Estate Journal & Insights",
       description:
-        "Industry insights on Moroccan skincare manufacturing, organic Argan oil export, and B2B private label solutions.",
+        "Luxury real estate insights, investment guides, and architectural stories in Marrakech.",
       publisher: {
         "@type": "Organization",
-        name: "Mooria Group",
-        url: "https://www.mooriagroup.com",
-        logo: "https://www.mooriagroup.com/logo.png",
+        name: "Dawn Estate",
+        url: "https://www.dawnestate.com",
       },
     },
     {
       "@type": "BreadcrumbList",
-      "@id": "https://www.mooriagroup.com/blog/#breadcrumb",
+      "@id": "https://www.dawnestate.com/blog/#breadcrumb",
       itemListElement: [
         {
           "@type": "ListItem",
           position: 1,
           name: "Home",
-          item: "https://www.mooriagroup.com",
+          item: "https://www.dawnestate.com",
         },
         {
           "@type": "ListItem",
           position: 2,
           name: "Journal & Insights",
-          item: "https://www.mooriagroup.com/blog",
+          item: "https://www.dawnestate.com/blog",
         },
       ],
     },
@@ -106,7 +73,7 @@ export default function Page() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <main className="bg-[#FAFAFF] min-h-screen text-[#0F1115] font-satoshi antialiased selection:bg-[#002855] selection:text-white">
+      <main className="bg-background min-h-screen text-foreground antialiased">
         <BlogPage />
       </main>
     </>

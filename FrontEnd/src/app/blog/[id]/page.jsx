@@ -1,16 +1,13 @@
 import BlogContent from "@/components/blog/BlogC";
 import { Footer } from "@/components/home/Footer";
 import { Header } from "@/components/home/Header";
+import { API_BASE_URL, SITE_URL } from "@/utils/apiConfig";
 
-// Fetch Blog Data with revalidation
 async function fetchBlogData(slug) {
   try {
-    const res = await fetch(
-      `https://backend-dawn.vercel.app/api/blog/${slug}`,
-      {
-        next: { revalidate: 60 },
-      }
-    );
+    const res = await fetch(`${API_BASE_URL}/api/blog/${encodeURIComponent(slug)}`, {
+      next: { revalidate: 60 },
+    });
     if (!res.ok) return null;
     return res.json();
   } catch (error) {
@@ -19,37 +16,36 @@ async function fetchBlogData(slug) {
   }
 }
 
-// 1. DYNAMIC METADATA GENERATION FOR B2B SEO
 export async function generateMetadata({ params }) {
   const resolvedParams = await params;
   const id = resolvedParams?.id;
 
   if (!id) {
     return {
-      title: "Article Not Found | Mooria Group Insights",
-      description: "The requested trade insights article does not exist.",
+      title: "Article Not Found | Dawn Estate Journal",
+      description: "The requested article does not exist.",
     };
   }
 
   const blog = await fetchBlogData(id);
-  const baseUrl = "https://www.mooriagroup.com";
+  const baseUrl = SITE_URL;
 
   if (!blog) {
     return {
-      title: "Article Not Found | Mooria Group Insights",
-      description: "The requested trade insights article does not exist.",
+      title: "Article Not Found | Dawn Estate Journal",
+      description: "The requested article does not exist.",
     };
   }
- // const keywords = blog.tags;
-  const title = `${blog.metaTitle || blog.title} | Mooria Group Insights`;
+
+  const title = `${blog.metaTitle || blog.postTitle || blog.title} | Dawn Estate Journal`;
   const description = (
     blog.metaDescription ||
     blog.description ||
     blog.content?.replace(/<[^>]*>/g, "").substring(0, 160) ||
-    "Read certified B2B trade insights and Moroccan botanical skincare guides from Mooria Group."
+    "Read luxury real estate insights and Marrakech property guides from Dawn Estate."
   ).slice(0, 160);
 
-  const imageUrl = blog.image?.url || `${baseUrl}/logo-mooria.png`;
+  const imageUrl = blog.image?.url || `${baseUrl}/hero-desktop.webp`;
   const articleUrl = `${baseUrl}/blog/${id}`;
 
   return {
@@ -58,22 +54,15 @@ export async function generateMetadata({ params }) {
     alternates: {
       canonical: articleUrl,
     },
-    
     robots: {
       index: true,
       follow: true,
-      googleBot: {
-        index: true,
-        follow: true,
-        "max-image-preview": "large",
-        "max-snippet": -1,
-      },
     },
     openGraph: {
       title,
       description,
       url: articleUrl,
-      siteName: "Mooria Group",
+      siteName: "Dawn Estate",
       type: "article",
       locale: "en_US",
       images: [
@@ -84,27 +73,18 @@ export async function generateMetadata({ params }) {
           alt: blog.featuredImageAlt || title,
         },
       ],
-      article: {
-        publishedTime: blog.publishedAt || blog.createdAt,
-        modifiedTime: blog.updatedAt,
-        authors: [blog.user?.name || "Mooria Group Trade Desk"],
-        section: blog.category || "Botanical Trade & Export",
-        tags: blog.tags || ["Moroccan Skincare", "B2B Export", "Organic Oils"],
-      },
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
       images: [imageUrl],
-      site: "@MooriaGroup",
     },
     metadataBase: new URL(baseUrl),
   };
 }
 
-// 2. MAIN BLOG PAGE COMPONENT
-export default async function BlogPage({ params }) {
+export default async function BlogDetailPage({ params }) {
   const resolvedParams = await params;
   const decodedSlug = resolvedParams?.id;
 
@@ -112,18 +92,17 @@ export default async function BlogPage({ params }) {
 
   if (!blog) {
     return (
-      <div className="bg-[#FAFAFF] min-h-screen text-[#0F1115] font-satoshi flex flex-col justify-between">
+      <div className="bg-background min-h-screen text-foreground flex flex-col justify-between">
         <Header />
         <main className="py-40 text-center container mx-auto px-6">
-          <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#B80C09] block mb-2">
-            404 — Insight Missing
+          <span className="text-xs font-bold uppercase tracking-[0.2em] text-warm-brown block mb-2">
+            404 — Article Missing
           </span>
-          <h1 className="text-3xl sm:text-4xl font-black uppercase tracking-tight text-[#0F1115] mb-6">
-            Trade Article Not Found
+          <h1 className="text-3xl sm:text-4xl font-serif tracking-tight mb-6">
+            Article Not Found
           </h1>
-          <p className="text-sm text-[#0F1115]/60 max-w-md mx-auto mb-8 font-medium">
-            The market analysis or formulation article you are looking for has
-            been archived or moved.
+          <p className="text-sm text-muted-foreground max-w-md mx-auto mb-8 font-medium">
+            The article you are looking for has been archived or moved.
           </p>
         </main>
         <Footer />
@@ -134,73 +113,36 @@ export default async function BlogPage({ params }) {
   const articleJsonLd = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
-    headline: blog.title,
-    description: blog.metaDescription || blog.shortDescription || "",
-    image: [blog.image?.url || "https://www.mooriagroup.com/logo-mooria.png"],
+    headline: blog.postTitle || blog.title,
+    description: blog.metaDescription || "",
+    image: [blog.image?.url || `${SITE_URL}/hero-desktop.webp`],
     datePublished: blog.publishedAt || blog.createdAt,
     dateModified: blog.updatedAt || blog.createdAt,
     author: {
-      "@type": "Person",
-      name: "Mooria Group",
-      url: "https://www.mooriagroup.com",
+      "@type": "Organization",
+      name: "Dawn Estate",
+      url: SITE_URL,
     },
     publisher: {
-      "@type": "Person",
-      name: "Mooria Group",
-      logo: {
-        "@type": "ImageObject",
-        url: "https://www.mooriagroup.com/logo-mooria.png",
-      },
+      "@type": "Organization",
+      name: "Dawn Estate",
     },
     mainEntityOfPage: {
       "@type": "WebPage",
-      "@id": `https://www.mooriagroup.com/blog/${decodedSlug}`,
+      "@id": `${SITE_URL}/blog/${decodedSlug}`,
     },
   };
 
-  const breadcrumbJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: [
-      {
-        "@type": "ListItem",
-        position: 1,
-        name: "Home",
-        item: "https://www.mooriagroup.com",
-      },
-      {
-        "@type": "ListItem",
-        position: 2,
-        name: "Blog",
-        item: "https://www.mooriagroup.com/blog",
-      },
-      {
-        "@type": "ListItem",
-        position: 3,
-        name: blog.postTitle || blog.metaTitle,
-        item: `https://www.mooriagroup.com/blog/${decodedSlug}`,
-      },
-    ],
-  };
-
   return (
-    <div className="bg-[#FAFAFF] min-h-screen text-[#0F1115] font-satoshi antialiased selection:bg-[#002855] selection:text-white flex flex-col justify-between">
-      {/* JSON-LD Schemas */}
+    <div className="bg-[#FAFAFF] min-h-screen text-[#0F1115] antialiased flex flex-col justify-between">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }}
       />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
-      />
-
       <Header />
-
       <main className="flex-1 pb-32 pt-28">
         <BlogContent blog={blog} />
       </main>
-
       <Footer />
     </div>
   );

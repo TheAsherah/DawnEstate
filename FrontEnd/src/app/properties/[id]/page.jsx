@@ -3,29 +3,32 @@ import { Header } from "@/components/home/Header";
 import Link from "next/link";
 import { MapPin, Maximize, Bath, Bed, Waves, ArrowLeft, Share2, User } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import {
+  PropertyStatusPill,
+  PropertyUnavailableNotice,
+} from "@/components/properties/PropertyStatus";
+import { isPropertyAvailable } from "@/utils/propertyStatus";
+import { API_BASE_URL, SITE_URL } from "@/utils/apiConfig";
 
 // 1. Fetch Property by slug (Server Side)
 async function fetchProduct(id) {
-    try {
-      const res = await fetch(
-        `https://backend-dawn.vercel.app/api/properties/${id}`,
-        {
-          next: { revalidate: 60 }, 
-        }
-      );
-      if (!res.ok) return null;
-      return res.json();
-    } catch (error) {
-      console.error("SEO Fetch Error:", error);
-      return null;
-    }
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/properties/${encodeURIComponent(id)}`, {
+      next: { revalidate: 60 },
+    });
+    if (!res.ok) return null;
+    return res.json();
+  } catch (error) {
+    console.error("SEO Fetch Error:", error);
+    return null;
   }
+}
 
 // 2. Dynamic Metadata for SEO & OpenGraph
 export async function generateMetadata({ params }) {
   const { id } = await params;
   const property = await fetchProduct(id);
-  const baseUrl = "https://www.dawne-state.com"; // bdel domain dyalk
+  const baseUrl = SITE_URL;
 
   if (!property) {
     return {
@@ -40,7 +43,7 @@ export async function generateMetadata({ params }) {
     `Discover ${property.title}, a luxury ${property.category} located in ${property.city}, Morocco.`
   ).slice(0, 160);
   const imageUrl = property.mainImage?.url || `${baseUrl}/og-image.jpg`;
-  const propertyUrl = `${baseUrl}/properties/${property.slug || slug}`;
+  const propertyUrl = `${baseUrl}/properties/${property.slug || id}`;
 
   return {
     title,
@@ -74,7 +77,9 @@ export async function generateMetadata({ params }) {
       "og:type": "product",
       "product:price:amount": property.price,
       "product:price:currency": "MAD",
-      "product:availability": "instock",
+      "product:availability": isPropertyAvailable(property.availabilityStatus)
+        ? "instock"
+        : "out of stock",
     },
   };
 }
@@ -100,6 +105,7 @@ export default async function PropertyDetailPage({ params }) {
   }
 
   const whatsappNumber = "212762829992";
+  const isUnavailable = !isPropertyAvailable(property.availabilityStatus);
 
   // Gather all images (Main + Gallery)
   const allImages = [
@@ -143,7 +149,9 @@ export default async function PropertyDetailPage({ params }) {
       "@type": "Offer",
       priceCurrency: "MAD",
       price: String(property.price),
-      availability: "https://schema.org/InStock",
+      availability: isPropertyAvailable(property.availabilityStatus)
+        ? "https://schema.org/InStock"
+        : "https://schema.org/SoldOut",
     },
   };
 
@@ -169,7 +177,9 @@ export default async function PropertyDetailPage({ params }) {
         <img
           src={allImages[0] || "/placeholder.jpg"}
           alt={property.title}
-          className="w-full h-full object-cover grayscale-[0.2]"
+          className={`w-full h-full object-cover ${
+            isUnavailable ? "grayscale" : "grayscale-[0.2]"
+          }`}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-black/30" />
 
@@ -180,6 +190,7 @@ export default async function PropertyDetailPage({ params }) {
                 <Badge className="bg-warm-brown text-white text-[10px] tracking-[0.4em] uppercase rounded-none px-6 py-2 border-none">
                   {property.prestation === "sale" ? "For Sale" : "For Rent / Airbnb"}
                 </Badge>
+                <PropertyStatusPill status={property.availabilityStatus} />
                 <span className="text-muted-foreground text-[10px] tracking-[0.4em] uppercase font-medium">
                   /{property.category}
                 </span>
@@ -284,6 +295,9 @@ export default async function PropertyDetailPage({ params }) {
                   </div>
                 </div>
 
+                {isUnavailable ? (
+                  <PropertyUnavailableNotice status={property.availabilityStatus} />
+                ) : (
                 <div className="space-y-4 pt-8">
                   <a
                     href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
@@ -307,6 +321,7 @@ export default async function PropertyDetailPage({ params }) {
                     REQUEST VIEWING
                   </a>
                 </div>
+                )}
               </div>
             </div>
           </div>

@@ -1,4 +1,4 @@
-const { Property } = require("../models/Property"); // Bdel l-path 3la 7sab fin kayn model dyalk
+const { Property } = require("../models/Property");
 
 const createProperty = async ({
   title,
@@ -18,6 +18,8 @@ const createProperty = async ({
   mainImage,
   gallery,
   user,
+  ownerFirstName,
+  ownerLastName,
 }) => {
   const property = await Property.create({
     title,
@@ -37,6 +39,8 @@ const createProperty = async ({
     mainImage,
     gallery,
     user,
+    ownerFirstName,
+    ownerLastName,
   });
 
   return property;

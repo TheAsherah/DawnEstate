@@ -5,7 +5,7 @@ import { useSelector } from 'react-redux';
 import { translations } from '@/i18n/translations';
 import Link from 'next/link';
 
-export function Footer({ onNavigate }) {
+export function Footer() {
   const mode = useSelector((state) => state.theme.mode);
   const language = useSelector((state) => state.lang.language);
   const isDark = mode === 'dark';
@@ -22,7 +22,7 @@ export function Footer({ onNavigate }) {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-16 lg:gap-32">
           {/* Brand/About */}
           <div className="space-y-8">
-            <div className="flex items-center space-x-4 group cursor-pointer" onClick={() => onNavigate('home')}>
+            <Link href="/" className="flex items-center space-x-4 group cursor-pointer">
               <div className="w-16 h-16 overflow-hidden flex items-center justify-center transition-transform duration-500 group-hover:scale-105">
                 <img src={logoSrc} alt="Dawn Estate logo" className="w-full h-full object-contain" />
               </div>
@@ -30,7 +30,7 @@ export function Footer({ onNavigate }) {
                 <h3 className={`text-sm font-serif tracking-widest m-0 leading-none ${isDark ? 'text-white' : 'text-foreground'}`}>DAWN ESTATE</h3>
                 <p className="text-[8px] uppercase tracking-[0.3em] text-warm-brown mt-1">Marrakech</p>
               </div>
-            </div>
+            </Link>
             <p className="text-[10px] uppercase tracking-widest leading-relaxed font-light">
               {t('aboutText')}
             </p>
@@ -82,18 +82,21 @@ export function Footer({ onNavigate }) {
             <h4 className={`text-[10px] uppercase tracking-[0.3em] font-bold ${isDark ? 'text-white' : 'text-foreground'}`}>{t('followUs')}</h4>
             <div className="flex space-x-6">
               {[
-                { icon: Facebook, label: 'Facebook' },
-                { icon: Instagram, label: 'Instagram' },
-                { icon: Twitter, label: 'Twitter' },
-                { icon: Linkedin, label: 'LinkedIn' }
+                { icon: Facebook, label: 'Facebook', href: 'https://www.facebook.com/' },
+                { icon: Instagram, label: 'Instagram', href: 'https://www.instagram.com/' },
+                { icon: Twitter, label: 'Twitter', href: 'https://x.com/' },
+                { icon: Linkedin, label: 'LinkedIn', href: 'https://www.linkedin.com/' }
               ].map((social) => (
-                <button
+                <a
                   key={social.label}
+                  href={social.href}
+                  target="_blank"
+                  rel="noreferrer"
                   aria-label={social.label}
                   className={`transition-colors duration-700 ${isDark ? 'text-white/70 hover:text-warm-brown' : 'text-muted-foreground hover:text-warm-brown'}`}
                 >
                   <social.icon className="w-4 h-4" />
-                </button>
+                </a>
               ))}
             </div>
             <div className={`pt-8 border-t ${isDark ? 'border-white/10' : 'border-border'}`}>
@@ -108,8 +111,8 @@ export function Footer({ onNavigate }) {
             © {new Date().getFullYear()} Dawn Estate. {t('allRightsReserved')}.
           </p>
           <div className="flex space-x-12">
-            <button className={`text-[8px] uppercase tracking-[0.3em] transition-colors ${isDark ? 'hover:text-white' : 'hover:text-foreground'}`}>{t('privacyPolicy')}</button>
-            <button className={`text-[8px] uppercase tracking-[0.3em] transition-colors ${isDark ? 'hover:text-white' : 'hover:text-foreground'}`}>{t('termsOfService')}</button>
+            <Link href="/privacy-policy" className={`text-[8px] uppercase tracking-[0.3em] transition-colors ${isDark ? 'hover:text-white' : 'hover:text-foreground'}`}>{t('privacyPolicy')}</Link>
+            <Link href="/terms-of-service" className={`text-[8px] uppercase tracking-[0.3em] transition-colors ${isDark ? 'hover:text-white' : 'hover:text-foreground'}`}>{t('termsOfService')}</Link>
           </div>
         </div>
       </div>

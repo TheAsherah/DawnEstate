@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import Link from "next/link";
+import { motion } from "framer-motion";
 import { Filter, MapPin, Bed, Maximize } from "lucide-react";
 import { useSelector } from "react-redux";
 
@@ -20,6 +21,8 @@ import {
 
 import { Header } from "@/components/home/Header";
 import { Footer } from "@/components/home/Footer";
+import { PropertyStatusOverlay } from "@/components/properties/PropertyStatus";
+import { isPropertyAvailable } from "@/utils/propertyStatus";
 
 export default function PropertiesPage() {
   const mode = useSelector((state) => state.theme?.mode) || "dark";
@@ -96,7 +99,7 @@ export default function PropertiesPage() {
   const categories = ["villa", "house", "apartment", "studio", "land"];
 
   // Filter logic
-  const filteredProperties = properties.filter((property) => {
+  const filteredByCriteria = properties.filter((property) => {
     if (filters.category && filters.category !== "all" && property.category !== filters.category) {
       return false;
     }
@@ -117,6 +120,13 @@ export default function PropertiesPage() {
 
     return true;
   });
+
+  // Available properties first; sold / rented ones stay visible at the end.
+  const filteredProperties = [...filteredByCriteria].sort(
+    (a, b) =>
+      Number(!isPropertyAvailable(a.availabilityStatus)) -
+      Number(!isPropertyAvailable(b.availabilityStatus))
+  );
 
   return (
     <div
@@ -164,9 +174,19 @@ export default function PropertiesPage() {
 
           {/* Desktop Filters Sidebar */}
           <div className="hidden lg:block w-72 flex-shrink-0">
-            <div className="sticky top-32 space-y-10 p-8 rounded-2xl border backdrop-blur-md transition-all shadow-xl bg-zinc-950/40 border-white/10">
+            <div
+              className={`sticky top-32 space-y-10 p-8 rounded-2xl border backdrop-blur-md transition-all shadow-xl ${
+                isDark
+                  ? "bg-zinc-950/40 border-white/10"
+                  : "bg-card border-border"
+              }`}
+            >
 
-              <div className="flex items-center justify-between border-b border-white/10 pb-4">
+              <div
+                className={`flex items-center justify-between border-b pb-4 ${
+                  isDark ? "border-white/10" : "border-border"
+                }`}
+              >
                 <h2 className="text-[10px] tracking-[0.3em] uppercase font-bold text-warm-brown flex items-center gap-2">
                   <Filter className="w-3 h-3" />
                   {t("filtersTitle") || "Filters"}
@@ -174,7 +194,11 @@ export default function PropertiesPage() {
 
                 <button
                   onClick={resetFilters}
-                  className="text-[10px] tracking-[0.2em] uppercase text-zinc-400 hover:text-white transition-colors"
+                  className={`text-[10px] tracking-[0.2em] uppercase transition-colors ${
+                    isDark
+                      ? "text-zinc-400 hover:text-white"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
                 >
                   {t("resetFilters") || "Reset"}
                 </button>
@@ -298,12 +322,20 @@ export default function PropertiesPage() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: index * 0.1, duration: 0.8 }}
                   >
-                    <div className="group cursor-pointer overflow-hidden transition-all duration-700 hover:shadow-2xl hover:shadow-warm-brown/20 h-full flex flex-col border rounded-2xl bg-zinc-950/60 border-white/10">
+                    <Link
+                      href={`/properties/${property.slug || property._id}`}
+                      className={`group cursor-pointer overflow-hidden transition-all duration-700 hover:shadow-2xl hover:shadow-warm-brown/20 h-full flex flex-col border rounded-2xl ${
+                        isDark
+                          ? "bg-zinc-950/60 border-white/10"
+                          : "bg-card border-border"
+                      }`}
+                    >
 
                       {/* Property Image */}
                       <div className="relative h-[420px] overflow-hidden shrink-0">
+                        <PropertyStatusOverlay status={property.availabilityStatus} />
                         <img
-                          src={property.mainImage?.url || property.image || "/placeholder.jpg"}
+                          src={property.mainImage?.url || property.image || "/hero-desktop.webp"}
                           alt={property.title}
                           className="w-full h-full object-cover grayscale-[0.2] group-hover:grayscale-0 group-hover:scale-105 transition-all duration-1000 ease-out"
                         />
@@ -334,15 +366,33 @@ export default function PropertiesPage() {
                           </h3>
                         </div>
 
-                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 border-t border-white/10 pt-6">
-                          <p className="whitespace-nowrap text-lg sm:text-xl font-light tracking-wide text-white">
-                            <span className="block font-semibold text-warm-brown">{property.price}</span>
-                            <span className="block text-[9px] sm:text-[10px] tracking-[0.25em] text-zinc-400">
+                        <div
+                          className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 border-t pt-6 ${
+                            isDark ? "border-white/10" : "border-border"
+                          }`}
+                        >
+                          <p
+                            className={`whitespace-nowrap text-lg sm:text-xl font-light tracking-wide ${
+                              isDark ? "text-white" : "text-foreground"
+                            }`}
+                          >
+                            <span className="block font-semibold text-warm-brown">
+                              {Number(property.price || 0).toLocaleString()}
+                            </span>
+                            <span
+                              className={`block text-[9px] sm:text-[10px] tracking-[0.25em] ${
+                                isDark ? "text-zinc-400" : "text-muted-foreground"
+                              }`}
+                            >
                               MAD
                             </span>
                           </p>
 
-                          <div className="flex items-center gap-5 text-[10px] tracking-widest uppercase shrink-0 text-zinc-400">
+                          <div
+                            className={`flex items-center gap-5 text-[10px] tracking-widest uppercase shrink-0 ${
+                              isDark ? "text-zinc-400" : "text-muted-foreground"
+                            }`}
+                          >
                             {property.bedrooms && (
                               <div className="flex items-center gap-2">
                                 <Bed className="w-3.5 h-3.5 text-warm-brown" />
@@ -351,7 +401,11 @@ export default function PropertiesPage() {
                             )}
 
                             {property.surface && (
-                              <div className="flex items-center gap-2 border-l border-white/10 pl-5">
+                              <div
+                                className={`flex items-center gap-2 border-l pl-5 ${
+                                  isDark ? "border-white/10" : "border-border"
+                                }`}
+                              >
                                 <Maximize className="w-3.5 h-3.5 text-warm-brown" />
                                 <span>{property.surface} M²</span>
                               </div>
@@ -360,7 +414,7 @@ export default function PropertiesPage() {
                         </div>
                       </div>
 
-                    </div>
+                    </Link>
                   </motion.div>
                 ))}
               </div>

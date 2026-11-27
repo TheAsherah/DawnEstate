@@ -1,11 +1,22 @@
+require("dotenv").config();
 const express = require("express");
+const cors = require("cors");
 const connectDB = require("./config/config");
 
 const app = express();
-const cors = require("cors");
 
-const allowedOrigins = ["http://localhost:3000", "https://dawn-estate.vercel.app"];
-//
+const extraOrigins = (process.env.CORS_ORIGINS || "")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+const allowedOrigins = [
+  "http://localhost:3000",
+  "https://dawn-estate.vercel.app",
+  "https://www.dawnestate.com",
+  ...extraOrigins,
+];
+
 const corsOptions = {
   origin: function (origin, callback) {
     if (!origin || allowedOrigins.includes(origin)) {
@@ -17,11 +28,9 @@ const corsOptions = {
   credentials: true,
 };
 
-
 app.use(cors(corsOptions));
 
-require("dotenv").config();
-const PORT = 5000;
+const PORT = process.env.PORT || 5000;
 
 connectDB();
 
@@ -29,14 +38,35 @@ connectDB();
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+app.get("/", (req, res) => {
+  res.status(200).json({ status: "ok", service: "Dawn Estate API" });
+});
+
 const userRoutes = require("./routes/user.routes");
 const blogRouter = require("./routes/blog.routes");
 const productsRouter = require("./routes/property.routes");
+const adminRouter = require("./routes/admin.routes");
+const rentalSubmissionRouter = require("./routes/rentalSubmission.routes");
 
 app.use("/api/user", userRoutes);
 app.use("/api/properties", productsRouter);
 app.use("/api/blog", blogRouter);
+app.use("/api/admins", adminRouter);
+app.use("/api/rental-submissions", rentalSubmissionRouter);
 
-app.listen(PORT || process.env.PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+// Global error handler
+app.use((err, req, res, next) => {
+  console.error("Unhandled error:", err);
+  const statusCode = err.statusCode || 500;
+  res.status(statusCode).json({
+    message: err.message || "Internal Server Error",
+  });
 });
+
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
+}
+
+module.exports = app;

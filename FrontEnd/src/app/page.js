@@ -1,7 +1,7 @@
 
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { motion } from "framer-motion";
 import { ArrowRight, MapPin, Bed, Maximize } from "lucide-react";
@@ -16,7 +16,9 @@ import {
 
 import { Header } from "@/components/home/Header";
 import { Footer } from "@/components/home/Footer";
-import { translations } from "@/i18n/translations"; 
+import { translations } from "@/i18n/translations";
+import { getLastPropertiesAPI } from "@/services/user.service";
+import { PropertyStatusOverlay } from "@/components/properties/PropertyStatus";
 import Link from "next/link";
 
 export default function App() {
@@ -98,6 +100,39 @@ export default function App() {
         "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?q=80&w=1080&auto=format&fit=crop",
     },
   ];
+
+  const [recentProperties, setRecentProperties] = useState(staticProperties);
+
+  useEffect(() => {
+    let active = true;
+    getLastPropertiesAPI()
+      .then((res) => {
+        if (active && Array.isArray(res.data) && res.data.length > 0) {
+          setRecentProperties(
+            res.data.map((p) => ({
+              id: p._id,
+              slug: p.slug,
+              title: p.title,
+              category: p.category || "villa",
+              prestation: p.prestation || "sale",
+              city: p.city || "Marrakech",
+              address: p.address || p.city || "Marrakech",
+              surface: p.surface,
+              bedrooms: p.bedrooms,
+              price: Number(p.price || 0).toLocaleString(),
+              image: p.mainImage?.url || "/hero-desktop.webp",
+              availabilityStatus: p.availabilityStatus || "available",
+            }))
+          );
+        }
+      })
+      .catch(() => {
+        // Keep static showcase properties as fallback
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const philosophyItems = [
     { title: "exclusivity", desc: "exclusivityDesc" },
@@ -203,7 +238,8 @@ export default function App() {
                 </span>
               </Link>
 
-              <button
+              <Link
+                href="/help"
                 className={`group flex items-center gap-4 transition-colors duration-300 ${
                   isDark
                     ? "text-white/80 hover:text-[#B6A17E]"
@@ -221,7 +257,7 @@ export default function App() {
                       : "group-hover:translate-x-2"
                   }`}
                 />
-              </button>
+              </Link>
             </motion.div>
           </motion.div>
         </div>
@@ -274,21 +310,22 @@ export default function App() {
               </h2>
             </motion.div>
 
-            <motion.button
+            <motion.div
               initial={{ opacity: 0, x: isRTL ? -30 : 30 }}
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true }}
-              className={`text-[10px] tracking-[0.4em] uppercase border-b pb-2 transition-colors duration-300 ${
-                isDark
-                  ? "text-white/50 border-white/20 hover:text-[#B6A17E]"
-                  : "text-[#746E64] border-[#DED6C9] hover:text-[#927750]"
-              }`}
             >
-              <Link href={"/properties"}>
-              {t("viewAllProperties")}
+              <Link
+                href="/properties"
+                className={`inline-block text-[10px] tracking-[0.4em] uppercase border-b pb-2 transition-colors duration-300 ${
+                  isDark
+                    ? "text-white/50 border-white/20 hover:text-[#B6A17E]"
+                    : "text-[#746E64] border-[#DED6C9] hover:text-[#927750]"
+                }`}
+              >
+                {t("viewAllProperties")}
               </Link>
-             
-            </motion.button>
+            </motion.div>
           </div>
 
           <Carousel
@@ -303,7 +340,7 @@ export default function App() {
             className="w-full px-1 sm:px-6"
           >
             <CarouselContent className="-ml-3 sm:-ml-6">
-              {staticProperties.map((property, index) => (
+              {recentProperties.map((property, index) => (
                 <CarouselItem
                   key={property.id}
                   className="basis-full md:basis-1/2 lg:basis-1/3 pl-3 sm:pl-6"
@@ -319,6 +356,7 @@ export default function App() {
                       className={`group cursor-pointer overflow-hidden transition-all duration-700 hover:shadow-2xl hover:shadow-[#927750]/10 h-full flex flex-col border ${theme.card}`}
                     >
                       <div className="relative h-[450px] overflow-hidden shrink-0">
+                        <PropertyStatusOverlay status={property.availabilityStatus} />
                         <img
                           src={property.image}
                           alt={t(property.category)}
@@ -349,7 +387,8 @@ export default function App() {
                         </div>
 
                         <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex items-center justify-center">
-                          <button
+                          <Link
+                            href={property.slug ? `/properties/${property.slug}` : "/properties"}
                             className="text-black hover:text-white text-[10px] tracking-[0.3em] uppercase py-6 px-10 transition-all duration-500 transform translate-y-4 group-hover:translate-y-0"
                             style={{ backgroundColor: "#F5F2EC" }}
                             onMouseEnter={(e) => {
@@ -360,7 +399,7 @@ export default function App() {
                             }}
                           >
                             {t("viewDetails")}
-                          </button>
+                          </Link>
                         </div>
                       </div>
 

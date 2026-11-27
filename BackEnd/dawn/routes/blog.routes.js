@@ -1,4 +1,6 @@
 const express = require("express");
+const os = require("os");
+const path = require("path");
 const {
   createblogCtrl,
   getblogsCtrl,
@@ -9,12 +11,12 @@ const {
   getSingleBlogCtrl,
   getblogsitemapCtrl,
   updateblogCTRL,
-  createAIBlogCtrl
+  createAIBlogCtrl,
 } = require("../controllers/blogcontroller");
 const { verifyToken } = require("../middlewares/authMiddleware");
 const router = express.Router();
 const multer = require("multer");
-const upload = multer({ dest: "/tmp/images/" }); 
+const upload = multer({ dest: path.join(os.tmpdir(), "dawn-images") });
 
 
 router.get("/", getblogsitemapCtrl);
