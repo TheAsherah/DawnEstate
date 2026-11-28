@@ -4,7 +4,7 @@ const authService = require("../services/user.service");
 const generateOTP = require("../utils/generateOTP");
 const { sendEmailToPassword, sendEmailToEmail } = require("../utils/mail");
 const { generateToken } = require("../utils/token");
-const bcrypt = require("bcrypt");
+const bcrypt = require("bcryptjs");
 
 exports.register = async (req, res) => {
   const { name, fullName, email, password } = req.body;

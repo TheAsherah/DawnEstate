@@ -40,7 +40,11 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 app.get("/", (req, res) => {
-  res.status(200).json({ status: "ok", service: "Dawn Estate API" });
+  res.status(200).json({
+    status: "ok",
+    service: "Dawn Estate API",
+    db: connectDB.getDbStatus(),
+  });
 });
 
 const userRoutes = require("./routes/user.routes");
