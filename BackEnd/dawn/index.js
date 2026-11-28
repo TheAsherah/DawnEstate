@@ -12,8 +12,9 @@ const extraOrigins = (process.env.CORS_ORIGINS || "")
 
 const allowedOrigins = [
   "http://localhost:3000",
+  "https://dawn-estate.com",
+  "https://www.dawn-estate.com",
   "https://dawn-estate.vercel.app",
-  "https://www.dawnestate.com",
   ...extraOrigins,
 ];
 
@@ -63,7 +64,7 @@ app.use((err, req, res, next) => {
   });
 });
 
-if (require.main === module) {
+if (!process.env.VERCEL) {
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
   });
