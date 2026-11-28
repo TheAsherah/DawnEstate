@@ -4,70 +4,40 @@ import { Header } from "@/components/home/Header";
 import React from "react";
 
 export const metadata = {
-  title: "Contact Mooria Group | B2B Wholesale & OEM Private Label Desk",
-
+  title: "Contact Dawn Estate | Luxury Real Estate Marrakech",
   description:
-    "Get in touch with Mooria Group's international trade department. Submit bulk inquiries, request custom OEM private labeling, and consult on ONSSA/Foodex export compliance.",
-
-  keywords:
-    "Contact Mooria Group, Moroccan skincare wholesale contact, bulk Argan oil supplier inquiry, private label cosmetics Morocco, ONSSA export compliance contact, B2B botanical export desk",
-
-  authors: [{ name: "Mooria Group Export Team" }],
-  
+    "Get in touch with Dawn Estate's luxury real estate advisors in Marrakech for property viewings, acquisitions, rentals, and private valuations.",
+  keywords: [
+    "Contact Dawn Estate",
+    "Marrakech luxury real estate agency",
+    "Villas Marrakech contact",
+    "Real estate advisor Morocco",
+  ],
+  authors: [{ name: "Dawn Estate Advisory Team" }],
   robots: {
     index: true,
     follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      "max-video-preview": -1,
-      "max-image-preview": "large",
-      "max-snippet": -1,
-    },
   },
-
   openGraph: {
-    title: "Contact Mooria Group | B2B Botanical Export & Wholesale Support",
+    title: "Contact Dawn Estate | Marrakech Luxury Real Estate",
     description:
-      "Connect with our export trade team for proforma catalogs, volume-tiered pricing, and custom private label formulation inquiries.",
-    url: "https://www.mooriagroup.com/contact",
-    siteName: "Mooria Group",
+      "Connect with our Marrakech real estate advisors for exclusive listings, viewings, and bespoke valuations.",
+    url: "https://www.dawnestate.com/contact",
+    siteName: "Dawn Estate",
     type: "website",
     locale: "en_US",
-    images: [
-      {
-        url: "https://www.mooriagroup.com/og-image.jpg",
-        width: 1200,
-        height: 630,
-        alt: "Contact Mooria Group - B2B Botanical Export Desk",
-      },
-    ],
   },
-
-  twitter: {
-    card: "summary_large_image",
-    title: "Contact Mooria Group | International Trade Desk",
-    description:
-      "Direct B2B inquiries for certified Moroccan skincare, bulk botanical oils, and bespoke OEM packaging.",
-    images: ["https://www.mooriagroup.com/og-image.jpg"],
-  },
-
   alternates: {
-    canonical: "https://www.mooriagroup.com/contact",
+    canonical: "https://www.dawnestate.com/contact",
   },
 };
 
-
-
-function page() {
+export default function ContactPage() {
   return (
     <div>
-      
       <Header />
       <CTA />
       <Footer />
     </div>
   );
 }
-
-export default page;

@@ -3,8 +3,10 @@
 
 import React, { useState } from "react";
 import { motion } from "framer-motion";
-import { Upload, X, Plus, Image as ImageIcon, Video } from "lucide-react";
+import { Upload, X, Image as ImageIcon, Video } from "lucide-react";
 import { useSelector } from "react-redux";
+import { toast } from "react-toastify";
+import { submitPublicPropertyAPI } from "@/services/user.service";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,6 +45,7 @@ export default function AddPropertyPage() {
 
   const [images, setImages] = useState([]);
   const [videos, setVideos] = useState([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const theme = {
     page: isDark
@@ -114,6 +117,7 @@ export default function AddPropertyPage() {
     const files = Array.from(e.target.files || []);
 
     const previews = files.map((file) => ({
+      file,
       name: file.name,
       url: URL.createObjectURL(file),
     }));
@@ -140,9 +144,53 @@ export default function AddPropertyPage() {
     }
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
-    // Static demo: no backend submission.
+    if (!formData.category || !formData.prestation) {
+      toast.error("Please select a property category and listing type.");
+      return;
+    }
+    if (!formData.price) {
+      toast.error("Please enter a property price.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const mainImage = images[0]?.file || null;
+      const gallery = images.slice(1).map((item) => item.file);
+
+      await submitPublicPropertyAPI({
+        ...formData,
+        mainImage,
+        gallery,
+      });
+
+      toast.success("Property submitted! Our team will review and publish it shortly.");
+      setFormData({
+        firstName: "",
+        lastName: "",
+        category: "",
+        prestation: "",
+        city: "Marrakech",
+        surface: "",
+        address: "",
+        bedrooms: "",
+        bathrooms: "",
+        pool: false,
+        price: "",
+      });
+      images.forEach((img) => URL.revokeObjectURL(img.url));
+      videos.forEach((vid) => URL.revokeObjectURL(vid.url));
+      setImages([]);
+      setVideos([]);
+    } catch (err) {
+      const message =
+        err?.response?.data?.message || "Failed to submit property. Please try again.";
+      toast.error(message);
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -585,10 +633,11 @@ export default function AddPropertyPage() {
             <section className={`pt-10 border-t ${theme.border}`}>
               <button
                 type="submit"
-                className="w-full py-7 text-white text-[10px] tracking-[0.5em] uppercase font-bold transition-all duration-500 hover:tracking-[0.65em] hover:opacity-90"
+                disabled={isSubmitting}
+                className="w-full py-7 text-white text-[10px] tracking-[0.5em] uppercase font-bold transition-all duration-500 hover:tracking-[0.65em] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
                 style={{ backgroundColor: gold }}
               >
-                PUBLISH PROPERTY
+                {isSubmitting ? "SUBMITTING..." : "PUBLISH PROPERTY"}
               </button>
 
               <p className={`text-center text-[9px] tracking-[0.3em] uppercase mt-6 ${theme.muted}`}>

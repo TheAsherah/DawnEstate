@@ -181,7 +181,7 @@ const ShowRequests = () => {
                 <div className="relative w-full md:w-[140px] h-[90px] rounded-xl overflow-hidden border border-white/10 shrink-0 group">
                   <Image
                     fill
-                    src={blog.image?.url || "/placeholder.jpg"}
+                    src={blog.image?.url || "/hero-desktop.webp"}
                     alt={blog.title}
                     className="object-cover grayscale-[0.2] group-hover:grayscale-0 transition-all duration-500"
                     unoptimized

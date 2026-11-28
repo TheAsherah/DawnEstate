@@ -36,6 +36,7 @@ export default function AddPropertyCMS() {
   const [mainPreview, setMainPreview] = useState(null);
   const [gallery, setGallery] = useState([]);
   const [galleryPreviews, setGalleryPreviews] = useState([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const mainRef = useRef(null);
   const galleryRef = useRef(null);
@@ -105,16 +106,54 @@ export default function AddPropertyCMS() {
   };
 
   const handleSubmit = async () => {
+    const cleanedPrice = String(form.price || "").replace(/,/g, "").trim();
+    const finalSlug = (form.slug || slugify(form.title)).trim();
+
+    if (!form.title.trim()) return toast.error("Property title is required.");
+    if (!cleanedPrice || Number.isNaN(Number(cleanedPrice))) {
+      return toast.error("Please enter a valid numeric price.");
+    }
+    if (!form.city.trim()) return toast.error("City is required.");
+    if (!mainImage) return toast.error("Please upload a main cover image.");
+
+    setIsSubmitting(true);
     try {
       await createPropertyAPI({
         ...form,
-        description,
+        slug: finalSlug,
+        price: cleanedPrice,
+        description: description || `<p>${form.title}</p>`,
         mainImage,
         gallery,
       });
       toast.success(t("propertySubmitted") || "Property published successfully!");
+      setForm({
+        title: "",
+        slug: "",
+        price: "",
+        category: "villa",
+        prestation: "sale",
+        city: "Marrakech",
+        address: "",
+        surface: "",
+        bedrooms: "",
+        bathrooms: "",
+        pool: "yes",
+        metaTitle: "",
+        metaDescription: "",
+      });
+      setDescription("");
+      if (quill) quill.setText("");
+      setMainImage(null);
+      setMainPreview(null);
+      setGallery([]);
+      setGalleryPreviews([]);
     } catch (err) {
-      toast.error(t("error") || "Failed to publish property");
+      toast.error(
+        err?.response?.data?.message || t("error") || "Failed to publish property"
+      );
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -143,12 +182,14 @@ export default function AddPropertyCMS() {
         </div>
 
         <motion.button
+          type="button"
           onClick={handleSubmit}
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.97 }}
-          className="bg-gradient-to-r from-warm-brown to-[#b3936c] hover:opacity-95 text-white text-xs uppercase tracking-[0.2em] font-semibold px-8 py-3 rounded-xl transition-all shadow-[0_4px_20px_rgba(197,168,128,0.3)] border border-[#dfc29e]/30"
+          disabled={isSubmitting}
+          whileHover={!isSubmitting ? { scale: 1.02 } : {}}
+          whileTap={!isSubmitting ? { scale: 0.97 } : {}}
+          className="bg-gradient-to-r from-warm-brown to-[#b3936c] hover:opacity-95 text-white text-xs uppercase tracking-[0.2em] font-semibold px-8 py-3 rounded-xl transition-all shadow-[0_4px_20px_rgba(197,168,128,0.3)] border border-[#dfc29e]/30 disabled:opacity-50"
         >
-          {t("publishProperty") || "Publish Property"}
+          {isSubmitting ? "Publishing..." : t("publishProperty") || "Publish Property"}
         </motion.button>
       </header>
 
@@ -389,7 +430,8 @@ export default function AddPropertyCMS() {
             </label>
             <input
               name="price"
-              placeholder="15,000,000"
+              type="number"
+              placeholder="15000000"
               value={form.price}
               onChange={handleChange}
               className={`w-full border p-3.5 rounded-xl text-sm outline-none transition-all ${

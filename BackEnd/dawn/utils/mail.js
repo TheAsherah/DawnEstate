@@ -1,11 +1,14 @@
 const nodemailer = require("nodemailer");
 
 const path = require("path");
+const FRONTEND_URL = process.env.FRONTEND_URL || "https://dawn-estate.vercel.app";
+const FROM_EMAIL = process.env.SMTP_FROM_EMAIL || "contact@dawnestate.com";
+
 // Create transporter for sending emails using Brevo SMTP
 const transporter = nodemailer.createTransport({
-  host: "smtp-relay.brevo.com", // Brevo SMTP host
-  port: 587, // Use 465 for SSL
-  secure: false, // Set to true if using SSL (port 465)
+  host: "smtp-relay.brevo.com",
+  port: 587,
+  secure: false,
   auth: {
     user: process.env.BREVO_SMTP_USER,
     pass: process.env.BREVO_SMTP_PASS,
@@ -117,7 +120,7 @@ const sendEmailToPassword = (id, code, firstName, email) => {
             <div class="container">
               <h1>reset password </h1>
               <p>Hi ${firstName}, you're almost ready to get started. Please click below to verify your account!</p>
-              <a href="https://www.quarkbooker.com/forgot-password/${id}/${code}" class="btn">reset password</a>
+              <a href="${FRONTEND_URL}/forgot-password?userId=${id}&otp=${code}" class="btn">Reset Password</a>
               <div class="footer">
                 <p>If you didn't request this, please ignore this email.</p>
               </div>
@@ -127,11 +130,11 @@ const sendEmailToPassword = (id, code, firstName, email) => {
       `;
 
   const mailOptions = {
-    from: "quarkbooker@gmail.com",
+    from: FROM_EMAIL,
     to: email,
-    subject: "forgot password", // Subject
-    text: `Hello ${firstName}`, // Text content
-    html: htmlContent, // HTML content
+    subject: "Dawn Estate — Password Reset",
+    text: `Hello ${firstName}, your password reset code is: ${code}`,
+    html: htmlContent,
   };
 
   // Send email using transporter
@@ -165,7 +168,7 @@ const sendEmailToEmail = (id, code, firstName, email) => {
         <div class="container">
           <h1>Email Change Request</h1>
           <p>Hi ${firstName}, you're almost ready to change your email address. Please click below to verify and confirm the change!</p>
-          <a href="https://dashboard.quarkbooker.com/verify-email-change/${id}/${code}" class="btn">Verify Email Change</a>
+          <a href="${FRONTEND_URL}/verify-email-change/${id}/${code}" class="btn">Verify Email Change</a>
           <div class="footer">
             <p>If you didn't request this, please ignore this email.</p>
           </div>
@@ -174,10 +177,10 @@ const sendEmailToEmail = (id, code, firstName, email) => {
     </html>
   `;
   const mailOptions = {
-    from: "quarkbooker@gmail.com",
+    from: FROM_EMAIL,
     to: email,
-    subject: "Email Change ",
-    text: `Hello ${firstName}`,
+    subject: "Dawn Estate — Email Change Verification",
+    text: `Hello ${firstName}, your verification code is: ${code}`,
     html: htmlContent,
   };
 

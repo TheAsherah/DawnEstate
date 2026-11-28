@@ -1,22 +1,11 @@
 import { createSlice } from "@reduxjs/toolkit";
 
-// Function bash njibou l-theme l-lwl mn localStorage awla mn system dyal PC
-const getInitialTheme = () => {
-  if (typeof window !== "undefined") {
-    const savedTheme = localStorage.getItem("dawn-theme");
-    if (savedTheme) {
-      return savedTheme;
-    }
-    // Ila makansh m-sauvi, nchoufou pc wesh fih dark mode
-    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  }
-  return "light"; // Default f SSR (Server)
-};
-
+// Keep SSR and initial client render identical to avoid hydration mismatch.
+// ThemeProvider syncs the saved/system theme in useEffect after mount.
 const themeSlice = createSlice({
   name: "theme",
   initialState: {
-    mode: getInitialTheme(),
+    mode: "light",
   },
   reducers: {
     setTheme: (state, action) => {

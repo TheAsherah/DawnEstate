@@ -1,5 +1,13 @@
 const mongoose = require("mongoose");
 
+const AVAILABILITY_STATUSES = [
+  "available",
+  "reserved",
+  "sold",
+  "rented",
+  "unavailable",
+];
+
 // Property schema
 const PropertySchema = new mongoose.Schema(
   {
@@ -28,7 +36,7 @@ const PropertySchema = new mongoose.Schema(
     category: {
       type: String,
       required: true,
-      enum: ["villa", "house", "apartment", "studio", "land"],
+      enum: ["villa", "house", "apartment", "studio", "land", "daily-renting"],
       default: "villa",
     },
     prestation: {
@@ -75,9 +83,19 @@ const PropertySchema = new mongoose.Schema(
       required: false,
       trim: true,
     },
+    ownerFirstName: {
+      type: String,
+      required: false,
+      trim: true,
+    },
+    ownerLastName: {
+      type: String,
+      required: false,
+      trim: true,
+    },
     user: {
       type: mongoose.Types.ObjectId,
-      required: true,
+      required: false,
       ref: "User",
     },
     mainImage: {
@@ -92,6 +110,27 @@ const PropertySchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    availabilityStatus: {
+      type: String,
+      enum: AVAILABILITY_STATUSES,
+      default: "available",
+    },
+    bookedRanges: {
+      type: [
+        {
+          startDate: { type: Date, required: true },
+          endDate: { type: Date, required: true },
+          type: {
+            type: String,
+            enum: ["booked", "blocked"],
+            default: "booked",
+          },
+          guestName: { type: String, trim: true, default: "" },
+          notes: { type: String, trim: true, default: "" },
+        },
+      ],
+      default: [],
+    },
   },
   {
     timestamps: true,
@@ -105,4 +144,5 @@ const Property = mongoose.model("Property", PropertySchema);
 
 module.exports = {
   Property,
+  AVAILABILITY_STATUSES,
 };

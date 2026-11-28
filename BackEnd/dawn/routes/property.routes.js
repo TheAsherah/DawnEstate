@@ -1,32 +1,52 @@
 const express = require("express");
+const os = require("os");
+const path = require("path");
+const multer = require("multer");
 
 const { verifyToken } = require("../middlewares/authMiddleware");
-
-const router = express.Router();
-
-const multer = require("multer");
 const {
   getPropertySitemapCtrl,
   getLastPropertiesCtrl,
   getPropertiesCtrl,
   getAllPropertiesCtrl,
   getSinglePropertyCtrl,
+  getPropertyByIdCtrl,
+  updatePropertyCtrl,
   rejectPropertyCtrl,
   acceptPropertyCtrl,
   createPropertyCtrl,
-} = require("../controllers/propertyController"); // Bdel l-path 3la 7sab fin kaynin controllers dyalk
+  submitPublicPropertyCtrl,
+  getPropertyAvailabilityCtrl,
+  addBookedRangeCtrl,
+  removeBookedRangeCtrl,
+} = require("../controllers/propertyController");
 
-const upload = multer({ dest: "/tmp/images/" });
+const router = express.Router();
+const upload = multer({ dest: path.join(os.tmpdir(), "dawn-images") });
 
 /* ================= PUBLIC ROUTES ================= */
 router.get("/", getPropertySitemapCtrl);
 router.get("/getlastproperties", getLastPropertiesCtrl);
 router.get("/getproperties", getPropertiesCtrl);
 router.get("/getallproperties", getAllPropertiesCtrl);
-router.get("/:slug", getSinglePropertyCtrl);
+router.post(
+  "/submit",
+  upload.fields([
+    { name: "mainImage", maxCount: 1 },
+    { name: "gallery", maxCount: 10 },
+  ]),
+  submitPublicPropertyCtrl
+);
 
 /* ================= PROTECTED ROUTES ================= */
+router.get("/id/:id", verifyToken, getPropertyByIdCtrl);
+router.get("/:id/availability", getPropertyAvailabilityCtrl);
+router.get("/:slug", getSinglePropertyCtrl);
+
 router.use(verifyToken);
+
+router.post("/:id/availability", addBookedRangeCtrl);
+router.delete("/:id/availability/:rangeId", removeBookedRangeCtrl);
 
 router.post(
   "/add",
@@ -37,6 +57,7 @@ router.post(
   createPropertyCtrl
 );
 
+router.put("/update/:id", updatePropertyCtrl);
 router.post("/delete", rejectPropertyCtrl);
 router.post("/acceptproperty", acceptPropertyCtrl);
 
