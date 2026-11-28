@@ -7,6 +7,7 @@ import {
   PropertyStatusPill,
   PropertyUnavailableNotice,
 } from "@/components/properties/PropertyStatus";
+import AvailabilityCalendar from "@/components/properties/AvailabilityCalendar";
 import { isPropertyAvailable } from "@/utils/propertyStatus";
 import { API_BASE_URL, SITE_URL } from "@/utils/apiConfig";
 
@@ -263,6 +264,19 @@ export default async function PropertyDetailPage({ params }) {
                 dangerouslySetInnerHTML={{ __html: property.description }}
               />
             </div>
+
+            {/* Short-Term Rental Availability Calendar */}
+            {(property.prestation === "rent" ||
+              property.category === "daily-renting") &&
+              !isUnavailable && (
+                <AvailabilityCalendar
+                  propertyId={property._id}
+                  propertyTitle={property.title}
+                  propertyCity={property.city || "Marrakech"}
+                  initialBookedRanges={property.bookedRanges || []}
+                  whatsappNumber={whatsappNumber}
+                />
+              )}
           </div>
 
           {/* Sidebar / Contact */}

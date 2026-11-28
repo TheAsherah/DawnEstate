@@ -115,6 +115,22 @@ const PropertySchema = new mongoose.Schema(
       enum: AVAILABILITY_STATUSES,
       default: "available",
     },
+    bookedRanges: {
+      type: [
+        {
+          startDate: { type: Date, required: true },
+          endDate: { type: Date, required: true },
+          type: {
+            type: String,
+            enum: ["booked", "blocked"],
+            default: "booked",
+          },
+          guestName: { type: String, trim: true, default: "" },
+          notes: { type: String, trim: true, default: "" },
+        },
+      ],
+      default: [],
+    },
   },
   {
     timestamps: true,

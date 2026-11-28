@@ -16,6 +16,9 @@ const {
   acceptPropertyCtrl,
   createPropertyCtrl,
   submitPublicPropertyCtrl,
+  getPropertyAvailabilityCtrl,
+  addBookedRangeCtrl,
+  removeBookedRangeCtrl,
 } = require("../controllers/propertyController");
 
 const router = express.Router();
@@ -37,9 +40,13 @@ router.post(
 
 /* ================= PROTECTED ROUTES ================= */
 router.get("/id/:id", verifyToken, getPropertyByIdCtrl);
+router.get("/:id/availability", getPropertyAvailabilityCtrl);
 router.get("/:slug", getSinglePropertyCtrl);
 
 router.use(verifyToken);
+
+router.post("/:id/availability", addBookedRangeCtrl);
+router.delete("/:id/availability/:rangeId", removeBookedRangeCtrl);
 
 router.post(
   "/add",

@@ -12,8 +12,9 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { toast } from "react-toastify";
-import { FiEdit3, FiCheckCircle, FiTrash2 } from "react-icons/fi";
+import { FiEdit3, FiCheckCircle, FiTrash2, FiCalendar } from "react-icons/fi";
 import EditPropertyCMS from "./EditPropertyCMS";
+import PropertyCalendarCMS from "./PropertyCalendarCMS";
 
 const ShowPropertyRequests = () => {
   const mode = useSelector((state) => state.theme?.mode) || "dark";
@@ -25,6 +26,7 @@ const ShowPropertyRequests = () => {
   const [propertyData, setPropertyData] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [editingPropertyId, setEditingPropertyId] = useState(null);
+  const [calendarPropertyId, setCalendarPropertyId] = useState(null);
 
   useEffect(() => {
     getAllPropertyRequests();
@@ -92,6 +94,18 @@ const ShowPropertyRequests = () => {
           setEditingPropertyId(null);
           getAllPropertyRequests();
         }} 
+      />
+    );
+  }
+
+  if (calendarPropertyId) {
+    return (
+      <PropertyCalendarCMS
+        propertyId={calendarPropertyId}
+        onBack={() => {
+          setCalendarPropertyId(null);
+          getAllPropertyRequests();
+        }}
       />
     );
   }
@@ -174,6 +188,15 @@ const ShowPropertyRequests = () => {
                     </option>
                   ))}
                 </select>
+                {(property.prestation === "rent" ||
+                  property.category === "daily-renting") && (
+                  <button
+                    onClick={() => setCalendarPropertyId(property._id)}
+                    className="flex items-center gap-1.5 px-4 py-2 bg-amber-600/20 hover:bg-amber-600/30 text-amber-400 border border-amber-500/30 rounded-xl text-xs uppercase tracking-wider font-semibold transition-all cursor-pointer"
+                  >
+                    <FiCalendar className="w-3.5 h-3.5" /> {t("calendarManageBtn")}
+                  </button>
+                )}
                 <button
                   onClick={() => handleEditClick(property._id)}
                   className="flex items-center gap-1.5 px-4 py-2 bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 border border-blue-500/30 rounded-xl text-xs uppercase tracking-wider font-semibold transition-all"

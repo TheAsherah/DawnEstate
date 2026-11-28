@@ -248,6 +248,16 @@ exports.getSinglePropertyCtrl = async (req, res) => {
       return res.status(404).json({ message: "Property not found" });
     }
 
+    // Strip private guest names/notes from public response
+    if (Array.isArray(property.bookedRanges)) {
+      property.bookedRanges = property.bookedRanges.map((r) => ({
+        _id: r._id,
+        startDate: r.startDate,
+        endDate: r.endDate,
+        type: r.type || "booked",
+      }));
+    }
+
     res.status(200).json(property);
   } catch (error) {
     console.error("Error fetching property:", error);
@@ -435,5 +445,147 @@ exports.acceptPropertyCtrl = async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({ message: "Error accepting property", error: error.message });
+  }
+};
+
+/* ================= SHORT-TERM RENTAL AVAILABILITY CALENDAR ================= */
+exports.getPropertyAvailabilityCtrl = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const property = await Property.findById(id)
+      .select("title prestation category availabilityStatus bookedRanges")
+      .lean();
+
+    if (!property) {
+      return res.status(404).json({ message: "Property not found" });
+    }
+
+    const publicRanges = (property.bookedRanges || []).map((r) => ({
+      _id: r._id,
+      startDate: r.startDate,
+      endDate: r.endDate,
+      type: r.type || "booked",
+    }));
+
+    return res.status(200).json({
+      availabilityStatus: property.availabilityStatus || "available",
+      prestation: property.prestation,
+      category: property.category,
+      bookedRanges: publicRanges,
+    });
+  } catch (error) {
+    return res
+      .status(500)
+      .json({ message: "Error fetching availability", error: error.message });
+  }
+};
+
+exports.addBookedRangeCtrl = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { startDate, endDate, type = "booked", guestName = "", notes = "" } =
+      req.body;
+
+    if (!startDate || !endDate) {
+      return res
+        .status(400)
+        .json({ message: "Start date and end date are required." });
+    }
+
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+      return res.status(400).json({ message: "Invalid date format." });
+    }
+
+    start.setUTCHours(0, 0, 0, 0);
+    end.setUTCHours(0, 0, 0, 0);
+
+    if (end < start) {
+      return res
+        .status(400)
+        .json({ message: "End date must be on or after start date." });
+    }
+
+    if (!["booked", "blocked"].includes(type)) {
+      return res
+        .status(400)
+        .json({ message: "Type must be 'booked' or 'blocked'." });
+    }
+
+    const property = await Property.findById(id);
+    if (!property) {
+      return res.status(404).json({ message: "Property not found" });
+    }
+
+    const hasOverlap = (property.bookedRanges || []).some((existing) => {
+      const exStart = new Date(existing.startDate);
+      const exEnd = new Date(existing.endDate);
+      exStart.setUTCHours(0, 0, 0, 0);
+      exEnd.setUTCHours(0, 0, 0, 0);
+      return start <= exEnd && end >= exStart;
+    });
+
+    if (hasOverlap) {
+      return res.status(409).json({
+        message: "Selected dates overlap with an existing booked or blocked range.",
+      });
+    }
+
+    property.bookedRanges.push({
+      startDate: start,
+      endDate: end,
+      type,
+      guestName: String(guestName || "").trim(),
+      notes: String(notes || "").trim(),
+    });
+
+    property.bookedRanges.sort(
+      (a, b) => new Date(a.startDate) - new Date(b.startDate)
+    );
+
+    await property.save();
+
+    return res.status(201).json({
+      message: "Availability range added successfully.",
+      bookedRanges: property.bookedRanges,
+    });
+  } catch (error) {
+    console.error("Error adding booked range:", error);
+    return res
+      .status(500)
+      .json({ message: "Error adding booked range", error: error.message });
+  }
+};
+
+exports.removeBookedRangeCtrl = async (req, res) => {
+  try {
+    const { id, rangeId } = req.params;
+    const property = await Property.findById(id);
+    if (!property) {
+      return res.status(404).json({ message: "Property not found" });
+    }
+
+    const beforeCount = property.bookedRanges.length;
+    property.bookedRanges = property.bookedRanges.filter(
+      (r) => String(r._id) !== String(rangeId)
+    );
+
+    if (property.bookedRanges.length === beforeCount) {
+      return res.status(404).json({ message: "Date range not found." });
+    }
+
+    await property.save();
+
+    return res.status(200).json({
+      message: "Availability range removed successfully.",
+      bookedRanges: property.bookedRanges,
+    });
+  } catch (error) {
+    console.error("Error removing booked range:", error);
+    return res
+      .status(500)
+      .json({ message: "Error removing booked range", error: error.message });
   }
 };

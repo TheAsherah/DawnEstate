@@ -467,3 +467,44 @@ export const acceptPropertyAPI = async (id) => {
     throw error;
   }
 };
+
+/* ================= PROPERTY AVAILABILITY CALENDAR ================= */
+export const getPropertyAvailabilityAPI = async (id) => {
+  const response = await axiosInstance.get(`/api/properties/${id}/availability`);
+  return response;
+};
+
+export const addBookedRangeAPI = async (id, data) => {
+  if (typeof window === "undefined") return;
+  const accessToken = localStorage.getItem("accessToken");
+  if (!accessToken) {
+    throw new Error("User is not logged in");
+  }
+  const response = await axiosInstance.post(
+    `/api/properties/${id}/availability`,
+    data,
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }
+  );
+  return response;
+};
+
+export const removeBookedRangeAPI = async (id, rangeId) => {
+  if (typeof window === "undefined") return;
+  const accessToken = localStorage.getItem("accessToken");
+  if (!accessToken) {
+    throw new Error("User is not logged in");
+  }
+  const response = await axiosInstance.delete(
+    `/api/properties/${id}/availability/${rangeId}`,
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }
+  );
+  return response;
+};
