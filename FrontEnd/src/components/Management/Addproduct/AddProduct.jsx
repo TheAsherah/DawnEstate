@@ -149,9 +149,13 @@ export default function AddPropertyCMS() {
       setGallery([]);
       setGalleryPreviews([]);
     } catch (err) {
-      toast.error(
-        err?.response?.data?.message || t("error") || "Failed to publish property"
-      );
+      const serverMsg =
+        err?.response?.data?.error ||
+        err?.response?.data?.message ||
+        err?.message ||
+        t("error") ||
+        "Failed to publish property";
+      toast.error(serverMsg);
     } finally {
       setIsSubmitting(false);
     }

@@ -3,27 +3,42 @@ const mongoose = require("mongoose");
 require("dotenv").config();
 
 let lastDbError = null;
+let connectionPromise = null;
 
 const connectDB = async () => {
-  const dbURI = process.env.MONGODB_URI;
+  if (mongoose.connection.readyState === 1) {
+    return true;
+  }
+  if (connectionPromise) {
+    return connectionPromise;
+  }
+
+  const dbURI = (process.env.MONGODB_URI || "").trim().replace(/^["']|["']$/g, "");
   if (!dbURI) {
     lastDbError = "MONGODB_URI is not configured";
     console.error("MongoDB connection error:", lastDbError);
     return false;
   }
 
-  try {
-    await mongoose.connect(dbURI, {
+  connectionPromise = mongoose
+    .connect(dbURI, {
       serverSelectionTimeoutMS: 10000,
+    })
+    .then(() => {
+      lastDbError = null;
+      console.log("MongoDB connected successfully");
+      return true;
+    })
+    .catch((error) => {
+      lastDbError = error.message || "Connection failed";
+      console.error("MongoDB connection error:", lastDbError);
+      return false;
+    })
+    .finally(() => {
+      connectionPromise = null;
     });
-    lastDbError = null;
-    console.log("MongoDB connected successfully");
-    return true;
-  } catch (error) {
-    lastDbError = error.message || "Connection failed";
-    console.error("MongoDB connection error:", lastDbError);
-    return false;
-  }
+
+  return connectionPromise;
 };
 
 const getDbStatus = () => {

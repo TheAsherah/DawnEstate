@@ -252,15 +252,14 @@ export const createPropertyAPI = async (data) => {
       });
     }
 
-    // Bdel endpoint ila kanet katsta3ml `/api/properties/add` wla 3la 7sab backend dyalk
     const response = await axiosInstance.post(
-      "/api/properties/add", 
+      "/api/properties/add",
       formData,
       {
         headers: {
-          "Content-Type": "multipart/form-data",
           Authorization: `Bearer ${accessToken}`,
         },
+        timeout: 120000,
       }
     );
 

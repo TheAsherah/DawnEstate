@@ -22,7 +22,10 @@ const {
 } = require("../controllers/propertyController");
 
 const router = express.Router();
-const upload = multer({ dest: path.join(os.tmpdir(), "dawn-images") });
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 15 * 1024 * 1024, files: 12 },
+});
 
 /* ================= PUBLIC ROUTES ================= */
 router.get("/", getPropertySitemapCtrl);

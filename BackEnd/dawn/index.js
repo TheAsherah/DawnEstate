@@ -53,6 +53,17 @@ const productsRouter = require("./routes/property.routes");
 const adminRouter = require("./routes/admin.routes");
 const rentalSubmissionRouter = require("./routes/rentalSubmission.routes");
 
+// Ensure DB is connected on cold-start before handling API requests
+app.use("/api", async (req, res, next) => {
+  const ok = await connectDB();
+  if (!ok) {
+    return res.status(503).json({
+      message: "Database connection unavailable. Please try again shortly.",
+    });
+  }
+  next();
+});
+
 app.use("/api/user", userRoutes);
 app.use("/api/properties", productsRouter);
 app.use("/api/blog", blogRouter);

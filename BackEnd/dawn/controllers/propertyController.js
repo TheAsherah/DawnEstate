@@ -72,24 +72,27 @@ exports.createPropertyCtrl = async (req, res) => {
       });
     }
 
-    const finalSlug = slugify(slug || title) || `property-${Date.now()}`;
+    let finalSlug = slugify(slug || title) || `property-${Date.now()}`;
+    const existingSlug = await Property.exists({ slug: finalSlug });
+    if (existingSlug) {
+      finalSlug = `${finalSlug}-${Date.now().toString(36)}`;
+    }
 
-    // Upload main image to Cloudinary
-    const mainImageUpload = await cloudinaryUploadImage(
-      files.mainImage[0].path
+    // Upload main image and gallery images to Cloudinary in parallel
+    const mainImagePromise = cloudinaryUploadImage(files.mainImage[0], "properties");
+    const galleryPromises = (files.gallery || []).map((img) =>
+      cloudinaryUploadImage(img, "properties")
     );
 
-    // Upload gallery images to Cloudinary
-    const galleryImages = [];
-    if (files.gallery && files.gallery.length > 0) {
-      for (const img of files.gallery) {
-        const uploaded = await cloudinaryUploadImage(img.path);
-        galleryImages.push({
-          url: uploaded.secure_url,
-          publicId: uploaded.public_id,
-        });
-      }
-    }
+    const [mainImageUpload, ...galleryUploads] = await Promise.all([
+      mainImagePromise,
+      ...galleryPromises,
+    ]);
+
+    const galleryImages = galleryUploads.map((uploaded) => ({
+      url: uploaded.secure_url,
+      publicId: uploaded.public_id,
+    }));
 
     const newProperty = await PropertyService.createProperty({
       title,
@@ -165,27 +168,29 @@ exports.submitPublicPropertyCtrl = async (req, res) => {
 
     const finalSlug = `${slugify(derivedTitle)}-${Date.now()}`;
 
-    let mainImage = { url: "", publicId: null };
-    if (files?.mainImage?.[0]) {
-      const mainImageUpload = await cloudinaryUploadImage(
-        files.mainImage[0].path
-      );
-      mainImage = {
-        url: mainImageUpload.secure_url,
-        publicId: mainImageUpload.public_id,
-      };
-    }
+    const mainUploadPromise = files?.mainImage?.[0]
+      ? cloudinaryUploadImage(files.mainImage[0], "properties")
+      : Promise.resolve(null);
+    const galleryPromises = (files?.gallery || []).map((img) =>
+      cloudinaryUploadImage(img, "properties")
+    );
 
-    const galleryImages = [];
-    if (files?.gallery?.length > 0) {
-      for (const img of files.gallery) {
-        const uploaded = await cloudinaryUploadImage(img.path);
-        galleryImages.push({
-          url: uploaded.secure_url,
-          publicId: uploaded.public_id,
-        });
-      }
-    }
+    const [mainImageUpload, ...galleryUploads] = await Promise.all([
+      mainUploadPromise,
+      ...galleryPromises,
+    ]);
+
+    const mainImage = mainImageUpload
+      ? {
+          url: mainImageUpload.secure_url,
+          publicId: mainImageUpload.public_id,
+        }
+      : { url: "", publicId: null };
+
+    const galleryImages = galleryUploads.map((uploaded) => ({
+      url: uploaded.secure_url,
+      publicId: uploaded.public_id,
+    }));
 
     const newProperty = await PropertyService.createProperty({
       title: derivedTitle,
