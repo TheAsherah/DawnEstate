@@ -185,13 +185,15 @@ exports.createAIBlogCtrl = async (req, res) => {
     const candidateModels = Array.from(
       new Set(
         [
-          configuredModel && configuredModel !== "gemini-2.5-flash"
+          "gemini-3.1-flash-lite",
+          "gemini-3.6-flash",
+          "gemini-flash-lite-latest",
+          "gemini-3.5-flash-lite",
+          configuredModel &&
+          !["gemini-2.5-flash", "gemini-2.5-flash-lite"].includes(configuredModel)
             ? configuredModel
             : null,
           "gemini-3.5-flash",
-          "gemini-flash-latest",
-          "gemini-3.5-flash-lite",
-          "gemini-flash-lite-latest",
         ].filter(Boolean)
       )
     );
@@ -202,50 +204,66 @@ exports.createAIBlogCtrl = async (req, res) => {
       });
     }
 
+    // Start Cloudinary uploads in parallel with Gemini generation so total time stays ~5s
+    const featuredUploadPromise = cloudinaryUploadImage(featuredImageFile, "blogs");
+    const galleryUploadPromise =
+      galleryImageFiles.length > 0
+        ? Promise.all(
+            galleryImageFiles.map((file) => cloudinaryUploadImage(file, "blogs"))
+          )
+        : Promise.resolve([]);
+
     let response = null;
     let data = null;
     for (const geminiModel of candidateModels) {
-      response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${apiKey}`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            systemInstruction: {
-              parts: [
-                {
-                  text: systemPrompt,
-                },
-              ],
+      try {
+        response = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${apiKey}`,
+          {
+            method: "POST",
+            signal: AbortSignal.timeout(22000),
+            headers: {
+              "Content-Type": "application/json",
             },
-
-            contents: [
-              {
-                role: "user",
+            body: JSON.stringify({
+              systemInstruction: {
                 parts: [
                   {
-                    text: `The title of the post is: "${postTitle}"`,
+                    text: systemPrompt,
                   },
                 ],
               },
-            ],
 
-            generationConfig: {
-              responseMimeType: "application/json",
-            },
-          }),
+              contents: [
+                {
+                  role: "user",
+                  parts: [
+                    {
+                      text: `The title of the post is: "${postTitle}"`,
+                    },
+                  ],
+                },
+              ],
+
+              generationConfig: {
+                responseMimeType: "application/json",
+              },
+            }),
+          }
+        );
+
+        data = await response.json();
+        if (response.ok) {
+          break;
         }
-      );
-
-      data = await response.json();
-      if (response.ok) {
-        break;
-      }
-      // Retry with the next fallback model if deprecated (404) or temporarily overloaded (429/503)
-      if (![404, 429, 503].includes(response.status)) {
-        break;
+        // Retry with next fallback model if deprecated (404) or overloaded (429/503)
+        if (![404, 429, 503].includes(response.status)) {
+          break;
+        }
+      } catch (fetchErr) {
+        console.warn(`Gemini model ${geminiModel} timed out or failed:`, fetchErr.message);
+        data = { error: { message: fetchErr.message } };
+        response = null;
       }
     }
 
@@ -295,26 +313,19 @@ exports.createAIBlogCtrl = async (req, res) => {
         console.error("Error parsing galleryMeta:", err);
       }
     }
-    const uploadedImage = await cloudinaryUploadImage(featuredImageFile, "blogs");
+    const [uploadedImage, galleryResults] = await Promise.all([
+      featuredUploadPromise,
+      galleryUploadPromise,
+    ]);
 
-    let uploadedGallery = [];
-
-    if (galleryImageFiles.length > 0) {
-      const uploadPromises = galleryImageFiles.map((file) =>
-        cloudinaryUploadImage(file, "blogs")
-      );
-
-      const results = await Promise.all(uploadPromises);
-
-      uploadedGallery = results.map((result, i) => ({
-        url: result.secure_url,
-        publicId: result.public_id,
-        alt: parsedGalleryMeta[i]?.alt || "",
-        index: parsedGalleryMeta[i]?.index
-          ? Number(parsedGalleryMeta[i].index)
-          : null,
-      }));
-    }
+    const uploadedGallery = galleryResults.map((result, i) => ({
+      url: result.secure_url,
+      publicId: result.public_id,
+      alt: parsedGalleryMeta[i]?.alt || "",
+      index: parsedGalleryMeta[i]?.index
+        ? Number(parsedGalleryMeta[i].index)
+        : null,
+    }));
 
     let finalSlug =
       (aiData.slug || postTitle)
