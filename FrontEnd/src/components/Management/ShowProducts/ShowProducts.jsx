@@ -8,6 +8,7 @@ import {
 } from "@/services/user.service";
 import { translations } from "@/i18n/translations";
 import { AVAILABILITY_STATUSES, STATUS_LABEL_KEYS } from "@/utils/propertyStatus";
+import { getPropertyDisplayPrice } from "@/utils/propertyPricing";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
@@ -160,7 +161,9 @@ const ShowPropertyRequests = () => {
                   <div className="flex items-center gap-3 mt-1 text-[11px] text-zinc-400 uppercase tracking-wider">
                     <span>{property.city || "Marrakech"}</span>
                     <span>•</span>
-                    <span className="text-warm-brown font-semibold">{property.price ? `${property.price} MAD` : "Price on Request"}</span>
+                    <span className="text-warm-brown font-semibold">
+                      {getPropertyDisplayPrice(property, t).fullText}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -189,7 +192,8 @@ const ShowPropertyRequests = () => {
                   ))}
                 </select>
                 {(property.prestation === "rent" ||
-                  property.category === "daily-renting") && (
+                  property.category === "daily-renting" ||
+                  property.pricingMode === "calendar") && (
                   <button
                     onClick={() => setCalendarPropertyId(property._id)}
                     className="flex items-center gap-1.5 px-4 py-2 bg-amber-600/20 hover:bg-amber-600/30 text-amber-400 border border-amber-500/30 rounded-xl text-xs uppercase tracking-wider font-semibold transition-all cursor-pointer"

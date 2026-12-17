@@ -8,6 +8,11 @@ import {
   PropertyUnavailableNotice,
 } from "@/components/properties/PropertyStatus";
 import AvailabilityCalendar from "@/components/properties/AvailabilityCalendar";
+import {
+  PropertyHeroCarousel,
+  PropertyGalleryGrid,
+} from "@/components/properties/PropertyMediaGallery";
+import { getPropertyDisplayPrice } from "@/utils/propertyPricing";
 import { isPropertyAvailable } from "@/utils/propertyStatus";
 import { API_BASE_URL, SITE_URL } from "@/utils/apiConfig";
 
@@ -76,8 +81,7 @@ export async function generateMetadata({ params }) {
     },
     other: {
       "og:type": "product",
-      "product:price:amount": property.price,
-      "product:price:currency": "MAD",
+      ...(property.price != null ? { "product:price:amount": property.price, "product:price:currency": "MAD" } : {}),
       "product:availability": isPropertyAvailable(property.availabilityStatus)
         ? "instock"
         : "out of stock",
@@ -114,24 +118,7 @@ export default async function PropertyDetailPage({ params }) {
     ...(property.gallery?.map((img) => img.url) || []),
   ].filter(Boolean);
 
-  const formatPrice = (price) => {
-    if (!price) return { amount: "On Request", currency: "" };
-    const numPrice = parseFloat(price.toString().replace(/,/g, ""));
-    const parts = new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "MAD",
-      minimumFractionDigits: 0,
-    }).formatToParts(numPrice);
-
-    return {
-      amount: parts
-        .filter((part) => part.type !== "currency" && part.type !== "literal")
-        .map((part) => part.value)
-        .join("")
-        .trim(),
-      currency: parts.find((part) => part.type === "currency")?.value || "MAD",
-    };
-  };
+  const priceDisplay = getPropertyDisplayPrice(property);
 
   // JSON-LD Real Estate Schema
   const propertyJsonLd = {
@@ -149,7 +136,7 @@ export default async function PropertyDetailPage({ params }) {
     offers: {
       "@type": "Offer",
       priceCurrency: "MAD",
-      price: String(property.price),
+      ...(priceDisplay.numericValue != null ? { price: String(priceDisplay.numericValue) } : {}),
       availability: isPropertyAvailable(property.availabilityStatus)
         ? "https://schema.org/InStock"
         : "https://schema.org/SoldOut",
@@ -174,40 +161,17 @@ export default async function PropertyDetailPage({ params }) {
       </Link>
 
       {/* Hero Gallery Section */}
-      <section className="relative h-[85vh] overflow-hidden">
-        <img
-          src={allImages[0] || "/placeholder.jpg"}
-          alt={property.title}
-          className={`w-full h-full object-cover ${
-            isUnavailable ? "grayscale" : "grayscale-[0.2]"
-          }`}
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-black/30" />
-
-        <div className="absolute bottom-20 left-0 right-0">
-          <div className="max-w-7xl mx-auto px-6 lg:px-8">
-            <div className="space-y-6">
-              <div className="flex items-center gap-4">
-                <Badge className="bg-warm-brown text-white text-[10px] tracking-[0.4em] uppercase rounded-none px-6 py-2 border-none">
-                  {property.prestation === "sale" ? "For Sale" : "For Rent / Airbnb"}
-                </Badge>
-                <PropertyStatusPill status={property.availabilityStatus} />
-                <span className="text-muted-foreground text-[10px] tracking-[0.4em] uppercase font-medium">
-                  /{property.category}
-                </span>
-              </div>
-              <h1 className="text-5xl md:text-7xl font-serif text-white max-w-4xl leading-tight">
-                {property.title}
-              </h1>
-              <div className="flex items-center text-warm-brown text-sm tracking-[0.3em] font-medium uppercase">
-                <MapPin className="w-4 h-4 mr-3" />
-                {property.address ? `${property.address}, ` : ""}
-                {property.city || "Marrakech"}, MOROCCO
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* Auto-Swiping Hero Carousel + Zoom Lightbox */}
+      <PropertyHeroCarousel
+        images={allImages}
+        title={property.title}
+        prestation={property.prestation}
+        category={property.category}
+        availabilityStatus={property.availabilityStatus}
+        address={property.address}
+        city={property.city || "Marrakech"}
+        isUnavailable={isUnavailable}
+      />
 
       <div className="max-w-7xl mx-auto px-6 lg:px-8 py-32">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-24">
@@ -235,26 +199,8 @@ export default async function PropertyDetailPage({ params }) {
               ))}
             </div>
 
-            {/* Gallery Grid */}
-            {allImages.length > 1 && (
-              <div className="space-y-12">
-                <h3 className="text-3xl font-serif text-muted-foreground">Gallery</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  {allImages.map((img, i) => (
-                    <div
-                      key={i}
-                      className="aspect-square bg-muted overflow-hidden border border-border rounded-xl shadow-lg"
-                    >
-                      <img
-                        src={img}
-                        alt={`Gallery ${i}`}
-                        className="w-full h-full object-cover grayscale-[0.2] hover:grayscale-0 transition-all duration-700 hover:scale-105"
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+            {/* Clickable Zoomable Gallery Grid */}
+            <PropertyGalleryGrid images={allImages} title={property.title} />
 
             {/* Description */}
             <div className="space-y-12 max-w-3xl">
@@ -265,15 +211,18 @@ export default async function PropertyDetailPage({ params }) {
               />
             </div>
 
-            {/* Short-Term Rental Availability Calendar */}
+            {/* Short-Term Rental Availability & Dynamic Pricing Calendar */}
             {(property.prestation === "rent" ||
-              property.category === "daily-renting") &&
+              property.category === "daily-renting" ||
+              property.pricingMode === "calendar") &&
               !isUnavailable && (
                 <AvailabilityCalendar
                   propertyId={property._id}
                   propertyTitle={property.title}
                   propertyCity={property.city || "Marrakech"}
+                  basePrice={property.price ?? null}
                   initialBookedRanges={property.bookedRanges || []}
+                  initialCustomRates={property.customRates || []}
                   whatsappNumber={whatsappNumber}
                 />
               )}
@@ -288,11 +237,13 @@ export default async function PropertyDetailPage({ params }) {
                 </span>
                 <p className="whitespace-nowrap text-3xl sm:text-4xl font-light tracking-wide">
                   <span className="block font-semibold text-warm-brown">
-                    {formatPrice(property.price).amount}
+                    {priceDisplay.amount}
                   </span>
-                  <span className="block text-xs sm:text-sm tracking-[0.3em] text-muted-foreground mt-1">
-                    {formatPrice(property.price).currency}
-                  </span>
+                  {priceDisplay.currency && (
+                    <span className="block text-xs sm:text-sm tracking-[0.3em] text-muted-foreground mt-1">
+                      {priceDisplay.currency}
+                    </span>
+                  )}
                 </p>
               </div>
 

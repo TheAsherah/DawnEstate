@@ -209,6 +209,8 @@ export const createPropertyAPI = async (data) => {
     title,
     slug,
     price,
+    pricingMode,
+    customRates,
     category,
     prestation,
     city,
@@ -229,7 +231,13 @@ export const createPropertyAPI = async (data) => {
 
     formData.append("title", title);
     formData.append("slug", slug);
-    formData.append("price", price);
+    formData.append("price", price ?? "");
+    if (pricingMode) {
+      formData.append("pricingMode", pricingMode);
+    }
+    if (Array.isArray(customRates) && customRates.length > 0) {
+      formData.append("customRates", JSON.stringify(customRates));
+    }
     formData.append("category", category);
     formData.append("prestation", prestation); // sale / rent
     formData.append("city", city);
@@ -499,6 +507,42 @@ export const removeBookedRangeAPI = async (id, rangeId) => {
   }
   const response = await axiosInstance.delete(
     `/api/properties/${id}/availability/${rangeId}`,
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }
+  );
+  return response;
+};
+
+/* ================= PROPERTY DYNAMIC CALENDAR PRICING ================= */
+export const addCustomRateAPI = async (id, data) => {
+  if (typeof window === "undefined") return;
+  const accessToken = localStorage.getItem("accessToken");
+  if (!accessToken) {
+    throw new Error("User is not logged in");
+  }
+  const response = await axiosInstance.post(
+    `/api/properties/${id}/rates`,
+    data,
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }
+  );
+  return response;
+};
+
+export const removeCustomRateAPI = async (id, rateId) => {
+  if (typeof window === "undefined") return;
+  const accessToken = localStorage.getItem("accessToken");
+  if (!accessToken) {
+    throw new Error("User is not logged in");
+  }
+  const response = await axiosInstance.delete(
+    `/api/properties/${id}/rates/${rateId}`,
     {
       headers: {
         Authorization: `Bearer ${accessToken}`,

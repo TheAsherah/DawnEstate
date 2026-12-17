@@ -19,6 +19,58 @@ const parseNumericField = (val) => {
   return Number.isFinite(cleaned) ? cleaned : undefined;
 };
 
+const parseOptionalPrice = (val) => {
+  if (val === undefined || val === null) return { isEmpty: true, value: null };
+  const trimmed = String(val).replace(/,/g, "").trim();
+  if (trimmed === "" || trimmed === "null" || trimmed === "undefined") {
+    return { isEmpty: true, value: null };
+  }
+  const num = Number(trimmed);
+  if (!Number.isFinite(num) || num < 0) {
+    return { isEmpty: false, invalid: true, value: null };
+  }
+  return { isEmpty: false, invalid: false, value: num };
+};
+
+const parseCustomRates = (raw) => {
+  if (!raw) return [];
+  let list = raw;
+  if (typeof raw === "string") {
+    try {
+      list = JSON.parse(raw);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(list)) return [];
+  const parsed = [];
+  for (const item of list) {
+    if (!item?.startDate || !item?.endDate) continue;
+    const start = new Date(item.startDate);
+    const end = new Date(item.endDate);
+    const rate = parseNumericField(item.pricePerNight);
+    if (
+      Number.isNaN(start.getTime()) ||
+      Number.isNaN(end.getTime()) ||
+      rate === undefined ||
+      rate < 0
+    ) {
+      continue;
+    }
+    start.setUTCHours(0, 0, 0, 0);
+    end.setUTCHours(0, 0, 0, 0);
+    if (end < start) continue;
+    parsed.push({
+      startDate: start,
+      endDate: end,
+      pricePerNight: rate,
+      label: String(item.label || "").trim(),
+    });
+  }
+  parsed.sort((a, b) => a.startDate - b.startDate);
+  return parsed;
+};
+
 const cleanupFiles = (files) => {
   if (!files) return;
   const all = [
@@ -41,6 +93,8 @@ exports.createPropertyCtrl = async (req, res) => {
     title,
     slug,
     price,
+    pricingMode,
+    customRates,
     category,
     prestation,
     city,
@@ -65,12 +119,30 @@ exports.createPropertyCtrl = async (req, res) => {
         .json({ message: "Access denied. Staff or admin only." });
     }
 
-    const parsedPrice = parseNumericField(price);
-    if (!title || parsedPrice === undefined || !city || !files?.mainImage) {
+    const priceInfo = parseOptionalPrice(price);
+    if (priceInfo.invalid) {
       return res.status(400).json({
-        message: "Title, valid numeric price, city, and main image are required",
+        message: "Price must be a valid positive number or left empty.",
       });
     }
+    if (!title || !city || !files?.mainImage) {
+      return res.status(400).json({
+        message: "Title, city, and main image are required",
+      });
+    }
+
+    const parsedRates = parseCustomRates(customRates);
+    const resolvedPricingMode = ["fixed", "on_request", "calendar"].includes(
+      pricingMode
+    )
+      ? pricingMode
+      : parsedRates.length > 0
+      ? "calendar"
+      : priceInfo.value == null
+      ? "on_request"
+      : "fixed";
+    const finalPrice =
+      resolvedPricingMode === "on_request" ? null : priceInfo.value;
 
     let finalSlug = slugify(slug || title) || `property-${Date.now()}`;
     const existingSlug = await Property.exists({ slug: finalSlug });
@@ -97,7 +169,9 @@ exports.createPropertyCtrl = async (req, res) => {
     const newProperty = await PropertyService.createProperty({
       title,
       slug: finalSlug,
-      price: parsedPrice,
+      price: finalPrice,
+      pricingMode: resolvedPricingMode,
+      customRates: parsedRates,
       category: category || "villa",
       prestation: prestation || "sale",
       city,
@@ -155,14 +229,19 @@ exports.submitPublicPropertyCtrl = async (req, res) => {
   const files = req.files;
 
   try {
-    const parsedPrice = parseNumericField(price);
+    const priceInfo = parseOptionalPrice(price);
+    if (priceInfo.invalid) {
+      return res.status(400).json({
+        message: "Price must be a valid positive number or left empty.",
+      });
+    }
     const derivedTitle =
       title?.trim() ||
       `${category ? category.charAt(0).toUpperCase() + category.slice(1) : "Property"} in ${address || city || "Marrakech"}`;
 
-    if (!firstName || !lastName || !city || parsedPrice === undefined) {
+    if (!firstName || !lastName || !city) {
       return res.status(400).json({
-        message: "First name, last name, city, and valid price are required",
+        message: "First name, last name, and city are required",
       });
     }
 
@@ -195,7 +274,8 @@ exports.submitPublicPropertyCtrl = async (req, res) => {
     const newProperty = await PropertyService.createProperty({
       title: derivedTitle,
       slug: finalSlug,
-      price: parsedPrice,
+      price: priceInfo.value,
+      pricingMode: priceInfo.value == null ? "on_request" : "fixed",
       category: category || "villa",
       prestation: prestation || "sale",
       city: city || "Marrakech",
@@ -293,6 +373,8 @@ exports.updatePropertyCtrl = async (req, res) => {
       title,
       slug,
       price,
+      pricingMode,
+      customRates,
       category,
       prestation,
       city,
@@ -311,12 +393,21 @@ exports.updatePropertyCtrl = async (req, res) => {
     const updatePayload = {};
     if (title !== undefined) updatePayload.title = title;
     if (slug !== undefined && slug.trim()) updatePayload.slug = slugify(slug);
+    if (pricingMode !== undefined && ["fixed", "on_request", "calendar"].includes(pricingMode)) {
+      updatePayload.pricingMode = pricingMode;
+    }
     if (price !== undefined) {
-      const parsedPrice = parseNumericField(price);
-      if (parsedPrice === undefined) {
+      const priceInfo = parseOptionalPrice(price);
+      if (priceInfo.invalid) {
         return res.status(400).json({ message: "Invalid price value" });
       }
-      updatePayload.price = parsedPrice;
+      updatePayload.price =
+        updatePayload.pricingMode === "on_request" ? null : priceInfo.value;
+    } else if (updatePayload.pricingMode === "on_request") {
+      updatePayload.price = null;
+    }
+    if (customRates !== undefined) {
+      updatePayload.customRates = parseCustomRates(customRates);
     }
     if (category !== undefined) updatePayload.category = category;
     if (prestation !== undefined) updatePayload.prestation = prestation;
@@ -368,7 +459,7 @@ exports.getPropertiesCtrl = async (req, res) => {
     const properties = await Property.find()
       .sort({ createdAt: -1 })
       .select(
-        "title slug city price category prestation mainImage accepted availabilityStatus"
+        "title slug city price pricingMode customRates category prestation mainImage accepted availabilityStatus"
       )
       .lean();
 
@@ -396,7 +487,7 @@ exports.getLastPropertiesCtrl = async (req, res) => {
   try {
     const properties = await Property.find({ accepted: true })
       .select(
-        "title slug mainImage city address price surface bedrooms bathrooms category prestation availabilityStatus"
+        "title slug mainImage city address price pricingMode customRates surface bedrooms bathrooms category prestation availabilityStatus"
       )
       .sort({ _id: -1 })
       .limit(6)
@@ -458,7 +549,7 @@ exports.getPropertyAvailabilityCtrl = async (req, res) => {
   try {
     const { id } = req.params;
     const property = await Property.findById(id)
-      .select("title prestation category availabilityStatus bookedRanges")
+      .select("title price pricingMode prestation category availabilityStatus bookedRanges customRates")
       .lean();
 
     if (!property) {
@@ -476,7 +567,10 @@ exports.getPropertyAvailabilityCtrl = async (req, res) => {
       availabilityStatus: property.availabilityStatus || "available",
       prestation: property.prestation,
       category: property.category,
+      basePrice: property.price ?? null,
+      pricingMode: property.pricingMode || (property.price == null ? "on_request" : "fixed"),
       bookedRanges: publicRanges,
+      customRates: property.customRates || [],
     });
   } catch (error) {
     return res
@@ -592,5 +686,102 @@ exports.removeBookedRangeCtrl = async (req, res) => {
     return res
       .status(500)
       .json({ message: "Error removing booked range", error: error.message });
+  }
+};
+
+/* ================= DYNAMIC CALENDAR PRICING (CUSTOM RATES) ================= */
+exports.addCustomRateCtrl = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { startDate, endDate, pricePerNight, label = "" } = req.body;
+
+    if (!startDate || !endDate) {
+      return res
+        .status(400)
+        .json({ message: "Start date and end date are required." });
+    }
+
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+      return res.status(400).json({ message: "Invalid date format." });
+    }
+    start.setUTCHours(0, 0, 0, 0);
+    end.setUTCHours(0, 0, 0, 0);
+    if (end < start) {
+      return res
+        .status(400)
+        .json({ message: "End date must be on or after start date." });
+    }
+
+    const rate = parseNumericField(pricePerNight);
+    if (rate === undefined || rate < 0) {
+      return res
+        .status(400)
+        .json({ message: "A valid non-negative price per night is required." });
+    }
+
+    const property = await Property.findById(id);
+    if (!property) {
+      return res.status(404).json({ message: "Property not found" });
+    }
+
+    property.customRates = property.customRates || [];
+    property.customRates.push({
+      startDate: start,
+      endDate: end,
+      pricePerNight: rate,
+      label: String(label || "").trim(),
+    });
+    property.customRates.sort(
+      (a, b) => new Date(a.startDate) - new Date(b.startDate)
+    );
+    if (property.pricingMode !== "calendar") {
+      property.pricingMode = "calendar";
+    }
+
+    await property.save();
+
+    return res.status(201).json({
+      message: "Custom rate added successfully.",
+      customRates: property.customRates,
+      pricingMode: property.pricingMode,
+    });
+  } catch (error) {
+    console.error("Error adding custom rate:", error);
+    return res
+      .status(500)
+      .json({ message: "Error adding custom rate", error: error.message });
+  }
+};
+
+exports.removeCustomRateCtrl = async (req, res) => {
+  try {
+    const { id, rateId } = req.params;
+    const property = await Property.findById(id);
+    if (!property) {
+      return res.status(404).json({ message: "Property not found" });
+    }
+
+    const beforeCount = (property.customRates || []).length;
+    property.customRates = (property.customRates || []).filter(
+      (r) => String(r._id) !== String(rateId)
+    );
+
+    if (property.customRates.length === beforeCount) {
+      return res.status(404).json({ message: "Custom rate not found." });
+    }
+
+    await property.save();
+
+    return res.status(200).json({
+      message: "Custom rate removed successfully.",
+      customRates: property.customRates,
+    });
+  } catch (error) {
+    console.error("Error removing custom rate:", error);
+    return res
+      .status(500)
+      .json({ message: "Error removing custom rate", error: error.message });
   }
 };

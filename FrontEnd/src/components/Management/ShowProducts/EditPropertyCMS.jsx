@@ -47,6 +47,8 @@ export default function EditPropertyCMS({ propertyId, onBack }) {
             title: p.title || "",
             slug: p.slug || "",
             price: p.price ?? "",
+            pricingMode:
+              p.pricingMode || (p.price == null ? "on_request" : "fixed"),
             category: p.category || "villa",
             prestation: p.prestation || "sale",
             city: p.city || "Marrakech",
@@ -80,16 +82,32 @@ export default function EditPropertyCMS({ propertyId, onBack }) {
 
   const handleSave = async (e) => {
     e.preventDefault();
-    if (!form.title.trim() || !String(form.price).trim()) {
-      toast.error("Title and price are required.");
+    if (!form.title.trim()) {
+      toast.error("Title is required.");
       return;
     }
+
+    const cleanedPrice = String(form.price ?? "").replace(/,/g, "").trim();
+    if (
+      form.pricingMode !== "on_request" &&
+      cleanedPrice !== "" &&
+      (Number.isNaN(Number(cleanedPrice)) || Number(cleanedPrice) < 0)
+    ) {
+      toast.error("Please enter a valid numeric price or leave it empty.");
+      return;
+    }
+
+    const effectivePricingMode =
+      form.pricingMode === "fixed" && cleanedPrice === ""
+        ? "on_request"
+        : form.pricingMode;
 
     setSaving(true);
     try {
       await updatePropertyAPI(propertyId, {
         ...form,
-        price: String(form.price).replace(/,/g, ""),
+        pricingMode: effectivePricingMode,
+        price: effectivePricingMode === "on_request" ? "" : cleanedPrice,
       });
       toast.success("Property updated successfully!");
       if (onBack) onBack();
@@ -169,18 +187,46 @@ export default function EditPropertyCMS({ propertyId, onBack }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <div>
             <label className="block text-[10px] uppercase tracking-widest text-zinc-400 mb-2">
-              Price (MAD)
+              Pricing Mode
+            </label>
+            <select
+              name="pricingMode"
+              value={form.pricingMode || "fixed"}
+              onChange={(e) => {
+                const nextMode = e.target.value;
+                setForm((prev) => ({
+                  ...prev,
+                  pricingMode: nextMode,
+                  price: nextMode === "on_request" ? "" : prev.price,
+                }));
+              }}
+              className={inputClass}
+            >
+              <option value="fixed">Fixed Price</option>
+              <option value="on_request">No Price (Price on Request)</option>
+              <option value="calendar">Dynamic Calendar Pricing</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-[10px] uppercase tracking-widest text-zinc-400 mb-2">
+              Price (MAD) — Optional
             </label>
             <input
               name="price"
               type="number"
-              value={form.price}
+              min="0"
+              disabled={form.pricingMode === "on_request"}
+              placeholder={
+                form.pricingMode === "on_request"
+                  ? "Price on Request"
+                  : "Leave empty for Price on Request"
+              }
+              value={form.pricingMode === "on_request" ? "" : form.price}
               onChange={handleChange}
-              required
-              className={inputClass}
+              className={`${inputClass} disabled:opacity-50`}
             />
           </div>
           <div>

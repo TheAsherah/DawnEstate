@@ -19,12 +19,14 @@ const {
   getPropertyAvailabilityCtrl,
   addBookedRangeCtrl,
   removeBookedRangeCtrl,
+  addCustomRateCtrl,
+  removeCustomRateCtrl,
 } = require("../controllers/propertyController");
 
 const router = express.Router();
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 15 * 1024 * 1024, files: 12 },
+  limits: { fileSize: 15 * 1024 * 1024, files: 32 },
 });
 
 /* ================= PUBLIC ROUTES ================= */
@@ -36,7 +38,7 @@ router.post(
   "/submit",
   upload.fields([
     { name: "mainImage", maxCount: 1 },
-    { name: "gallery", maxCount: 10 },
+    { name: "gallery", maxCount: 30 },
   ]),
   submitPublicPropertyCtrl
 );
@@ -50,12 +52,14 @@ router.use(verifyToken);
 
 router.post("/:id/availability", addBookedRangeCtrl);
 router.delete("/:id/availability/:rangeId", removeBookedRangeCtrl);
+router.post("/:id/rates", addCustomRateCtrl);
+router.delete("/:id/rates/:rateId", removeCustomRateCtrl);
 
 router.post(
   "/add",
   upload.fields([
     { name: "mainImage", maxCount: 1 },
-    { name: "gallery", maxCount: 10 },
+    { name: "gallery", maxCount: 30 },
   ]),
   createPropertyCtrl
 );

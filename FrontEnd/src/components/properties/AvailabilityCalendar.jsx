@@ -27,6 +27,12 @@ import {
 } from "date-fns";
 import { translations } from "@/i18n/translations";
 import { getPropertyAvailabilityAPI } from "@/services/user.service";
+import {
+  normalizeRateRange,
+  getRateForDate,
+  calculateStayPricing,
+  formatCompactPrice,
+} from "@/utils/propertyPricing";
 
 const WEEKDAYS = {
   en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
@@ -53,7 +59,9 @@ export default function AvailabilityCalendar({
   propertyId,
   propertyTitle,
   propertyCity = "Marrakech",
+  basePrice = null,
   initialBookedRanges = [],
+  initialCustomRates = [],
   whatsappNumber = "212762829992",
 }) {
   const mode = useSelector((state) => state.theme?.mode) || "dark";
@@ -67,6 +75,8 @@ export default function AvailabilityCalendar({
 
   const [currentMonth, setCurrentMonth] = useState(() => startOfMonth(new Date()));
   const [bookedRanges, setBookedRanges] = useState(initialBookedRanges);
+  const [customRates, setCustomRates] = useState(initialCustomRates);
+  const [liveBasePrice, setLiveBasePrice] = useState(basePrice);
   const [checkIn, setCheckIn] = useState(null);
   const [checkOut, setCheckOut] = useState(null);
   const [overlapWarning, setOverlapWarning] = useState("");
@@ -76,12 +86,19 @@ export default function AvailabilityCalendar({
     if (!propertyId) return;
     getPropertyAvailabilityAPI(propertyId)
       .then((res) => {
-        if (active && Array.isArray(res.data?.bookedRanges)) {
+        if (!active) return;
+        if (Array.isArray(res.data?.bookedRanges)) {
           setBookedRanges(res.data.bookedRanges);
+        }
+        if (Array.isArray(res.data?.customRates)) {
+          setCustomRates(res.data.customRates);
+        }
+        if (res.data?.basePrice !== undefined) {
+          setLiveBasePrice(res.data.basePrice);
         }
       })
       .catch(() => {
-        // Keep initial SSR booked ranges if live refresh fails
+        // Keep initial SSR booked ranges / rates if live refresh fails
       });
     return () => {
       active = false;
@@ -91,6 +108,11 @@ export default function AvailabilityCalendar({
   const normalizedRanges = useMemo(
     () => (bookedRanges || []).map(normalizeRange),
     [bookedRanges]
+  );
+
+  const normalizedRates = useMemo(
+    () => (customRates || []).map(normalizeRateRange),
+    [customRates]
   );
 
   const today = useMemo(() => startOfDay(new Date()), []);
@@ -140,6 +162,11 @@ export default function AvailabilityCalendar({
   const nights =
     checkIn && checkOut ? differenceInCalendarDays(checkOut, checkIn) : 0;
 
+  const stayPricing = useMemo(
+    () => calculateStayPricing(checkIn, checkOut, normalizedRates, liveBasePrice),
+    [checkIn, checkOut, normalizedRates, liveBasePrice]
+  );
+
   const dateLocale =
     language === "ar" ? "ar-MA" : language === "fr" ? "fr-FR" : "en-US";
 
@@ -152,11 +179,15 @@ export default function AvailabilityCalendar({
     if (!checkIn || !checkOut) return "#";
     const fromStr = format(checkIn, "yyyy-MM-dd");
     const toStr = format(checkOut, "yyyy-MM-dd");
+    const totalPart =
+      stayPricing.total !== null
+        ? ` — Estimated total: ${stayPricing.total.toLocaleString()} MAD`
+        : " — Price on request";
     const msg = `Hello Dawn Estate, I would like to book "${propertyTitle}" (${propertyCity}) from ${fromStr} to ${toStr} (${nights} ${
       nights === 1 ? "night" : "nights"
-    }).`;
+    }${totalPart}).`;
     return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(msg)}`;
-  }, [checkIn, checkOut, propertyTitle, propertyCity, nights, whatsappNumber]);
+  }, [checkIn, checkOut, propertyTitle, propertyCity, nights, stayPricing.total, whatsappNumber]);
 
   const cardClass = isDark
     ? "bg-[#101010] border-white/10 text-white"
@@ -258,20 +289,45 @@ export default function AvailabilityCalendar({
               : "border-[#DED6C9] hover:border-[#927750] text-[#29251F] cursor-pointer";
           }
 
+          const dayRate = getRateForDate(day, normalizedRates, liveBasePrice);
+
           return (
             <button
               key={day.toISOString()}
               type="button"
               disabled={disabled}
               onClick={() => handleDayClick(day)}
+              title={
+                inMonth && !booking && dayRate.price !== null
+                  ? `${dayRate.label ? `${dayRate.label} · ` : ""}${dayRate.price.toLocaleString()} MAD`
+                  : undefined
+              }
               style={
                 isStart || isEnd
                   ? { backgroundColor: gold, borderColor: gold }
                   : undefined
               }
-              className={`h-11 sm:h-12 border text-xs transition-all flex items-center justify-center ${cellStyle}`}
+              className={`h-12 sm:h-14 border text-xs transition-all flex flex-col items-center justify-center leading-tight ${cellStyle}`}
             >
-              {format(day, "d")}
+              <span>{format(day, "d")}</span>
+              {inMonth && !isPast && !booking && dayRate.price !== null && (
+                <span
+                  className={`text-[9px] mt-0.5 tracking-tight ${
+                    isStart || isEnd
+                      ? "text-white/90"
+                      : dayRate.isCustom
+                      ? "font-semibold"
+                      : mutedClass
+                  }`}
+                  style={
+                    !(isStart || isEnd) && dayRate.isCustom
+                      ? { color: gold }
+                      : undefined
+                  }
+                >
+                  {formatCompactPrice(dayRate.price)}
+                </span>
+              )}
             </button>
           );
         })}
@@ -338,6 +394,19 @@ export default function AvailabilityCalendar({
                       style={{ color: gold }}
                     >
                       {nights}
+                    </span>
+                  </div>
+                  <div>
+                    <span className={`block text-[9px] uppercase tracking-widest ${mutedClass}`}>
+                      {t("calendarEstimatedTotal")}
+                    </span>
+                    <span
+                      className="font-serif text-base font-semibold"
+                      style={{ color: gold }}
+                    >
+                      {stayPricing.total !== null
+                        ? `${stayPricing.total.toLocaleString()} MAD`
+                        : t("priceOnRequest")}
                     </span>
                   </div>
                 </>

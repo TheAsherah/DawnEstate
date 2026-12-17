@@ -73,6 +73,15 @@ app.use("/api/rental-submissions", rentalSubmissionRouter);
 // Global error handler
 app.use((err, req, res, next) => {
   console.error("Unhandled error:", err);
+  if (err && err.name === "MulterError") {
+    const friendly =
+      err.code === "LIMIT_FILE_SIZE"
+        ? "One of the uploaded images is too large (max 15MB per image)."
+        : err.code === "LIMIT_UNEXPECTED_FILE" || err.code === "LIMIT_FILE_COUNT"
+        ? "Too many images uploaded (maximum 30 gallery photos allowed)."
+        : err.message;
+    return res.status(400).json({ message: friendly, error: friendly });
+  }
   const statusCode = err.statusCode || 500;
   res.status(statusCode).json({
     message: err.message || "Internal Server Error",

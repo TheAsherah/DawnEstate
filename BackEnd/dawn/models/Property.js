@@ -31,7 +31,13 @@ const PropertySchema = new mongoose.Schema(
     },
     price: {
       type: Number,
-      required: true,
+      required: false,
+      default: null,
+    },
+    pricingMode: {
+      type: String,
+      enum: ["fixed", "on_request", "calendar"],
+      default: "fixed",
     },
     category: {
       type: String,
@@ -127,6 +133,17 @@ const PropertySchema = new mongoose.Schema(
           },
           guestName: { type: String, trim: true, default: "" },
           notes: { type: String, trim: true, default: "" },
+        },
+      ],
+      default: [],
+    },
+    customRates: {
+      type: [
+        {
+          startDate: { type: Date, required: true },
+          endDate: { type: Date, required: true },
+          pricePerNight: { type: Number, required: true, min: 0 },
+          label: { type: String, trim: true, default: "" },
         },
       ],
       default: [],

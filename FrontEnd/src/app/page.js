@@ -19,6 +19,7 @@ import { Footer } from "@/components/home/Footer";
 import { translations } from "@/i18n/translations";
 import { getLastPropertiesAPI } from "@/services/user.service";
 import { PropertyStatusOverlay } from "@/components/properties/PropertyStatus";
+import { getPropertyDisplayPrice } from "@/utils/propertyPricing";
 import Link from "next/link";
 
 export default function App() {
@@ -119,7 +120,9 @@ export default function App() {
               address: p.address || p.city || "Marrakech",
               surface: p.surface,
               bedrooms: p.bedrooms,
-              price: Number(p.price || 0).toLocaleString(),
+              price: p.price ?? null,
+              pricingMode: p.pricingMode || (p.price == null ? "on_request" : "fixed"),
+              customRates: p.customRates || [],
               image: p.mainImage?.url || "/hero-desktop.webp",
               availabilityStatus: p.availabilityStatus || "available",
             }))
@@ -430,13 +433,19 @@ export default function App() {
                         <div
                           className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 border-t pt-6 ${theme.sectionBorder}`}
                         >
-                          <p className={`whitespace-nowrap text-base sm:text-xl font-light tracking-wide ${theme.heading}`}>
-                            <span className="block">{property.price}</span>
-
-                            <span className={`block text-[9px] sm:text-[10px] tracking-[0.25em] ${theme.muted}`}>
-                              {t("mad")}
-                            </span>
-                          </p>
+                          {(() => {
+                            const priceInfo = getPropertyDisplayPrice(property, t);
+                            return (
+                              <p className={`whitespace-nowrap text-base sm:text-xl font-light tracking-wide ${theme.heading}`}>
+                                <span className="block">{priceInfo.amount}</span>
+                                {priceInfo.currency && (
+                                  <span className={`block text-[9px] sm:text-[10px] tracking-[0.25em] ${theme.muted}`}>
+                                    {priceInfo.currency}
+                                  </span>
+                                )}
+                              </p>
+                            );
+                          })()}
 
                           <div
                             className={`flex items-center gap-4 sm:gap-6 text-[10px] tracking-widest uppercase shrink-0 ${theme.muted}`}

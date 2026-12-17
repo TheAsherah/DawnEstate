@@ -23,6 +23,7 @@ import { Header } from "@/components/home/Header";
 import { Footer } from "@/components/home/Footer";
 import { PropertyStatusOverlay } from "@/components/properties/PropertyStatus";
 import { isPropertyAvailable } from "@/utils/propertyStatus";
+import { getPropertyDisplayPrice } from "@/utils/propertyPricing";
 
 export default function PropertiesPage() {
   const mode = useSelector((state) => state.theme?.mode) || "dark";
@@ -110,12 +111,16 @@ export default function PropertiesPage() {
       return false;
     }
     
-    const propPrice = parseFloat(property.price?.toString().replace(/,/g, "") || 0);
-    if (filters.minPrice && propPrice < parseFloat(filters.minPrice)) {
-      return false;
+    const priceMeta = getPropertyDisplayPrice(property, t);
+    if (filters.minPrice) {
+      if (priceMeta.numericValue === null || priceMeta.numericValue < parseFloat(filters.minPrice)) {
+        return false;
+      }
     }
-    if (filters.maxPrice && propPrice > parseFloat(filters.maxPrice)) {
-      return false;
+    if (filters.maxPrice) {
+      if (priceMeta.numericValue === null || priceMeta.numericValue > parseFloat(filters.maxPrice)) {
+        return false;
+      }
     }
 
     return true;
@@ -371,22 +376,29 @@ export default function PropertiesPage() {
                             isDark ? "border-white/10" : "border-border"
                           }`}
                         >
-                          <p
-                            className={`whitespace-nowrap text-lg sm:text-xl font-light tracking-wide ${
-                              isDark ? "text-white" : "text-foreground"
-                            }`}
-                          >
-                            <span className="block font-semibold text-warm-brown">
-                              {Number(property.price || 0).toLocaleString()}
-                            </span>
-                            <span
-                              className={`block text-[9px] sm:text-[10px] tracking-[0.25em] ${
-                                isDark ? "text-zinc-400" : "text-muted-foreground"
-                              }`}
-                            >
-                              MAD
-                            </span>
-                          </p>
+                          {(() => {
+                            const priceInfo = getPropertyDisplayPrice(property, t);
+                            return (
+                              <p
+                                className={`whitespace-nowrap text-lg sm:text-xl font-light tracking-wide ${
+                                  isDark ? "text-white" : "text-foreground"
+                                }`}
+                              >
+                                <span className="block font-semibold text-warm-brown">
+                                  {priceInfo.amount}
+                                </span>
+                                {priceInfo.currency && (
+                                  <span
+                                    className={`block text-[9px] sm:text-[10px] tracking-[0.25em] ${
+                                      isDark ? "text-zinc-400" : "text-muted-foreground"
+                                    }`}
+                                  >
+                                    {priceInfo.currency}
+                                  </span>
+                                )}
+                              </p>
+                            );
+                          })()}
 
                           <div
                             className={`flex items-center gap-5 text-[10px] tracking-widest uppercase shrink-0 ${
