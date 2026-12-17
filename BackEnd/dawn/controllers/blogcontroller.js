@@ -59,12 +59,12 @@ exports.createblogCtrl = async (req, res) => {
       }
     }
 
-    const uploadedImage = await cloudinaryUploadImage(featuredImageFile.path);
+    const uploadedImage = await cloudinaryUploadImage(featuredImageFile, "blogs");
 
     let uploadedGallery = [];
     if (galleryImageFiles.length > 0) {
       const uploadPromises = galleryImageFiles.map((file) =>
-        cloudinaryUploadImage(file.path)
+        cloudinaryUploadImage(file, "blogs")
       );
       const results = await Promise.all(uploadPromises);
 
@@ -143,7 +143,7 @@ exports.createAIBlogCtrl = async (req, res) => {
     const internalLinks = recentBlogs.map((blog) => {
       const cleanSlug = blog.slug.replace(/\s+/g, "-").toLowerCase();
 
-      return `https://www.dawnestate.com/blog/${cleanSlug}`;
+      return `https://dawn-estate.com/blog/${cleanSlug}`;
     });
 
     const systemPrompt = `
@@ -181,7 +181,20 @@ exports.createAIBlogCtrl = async (req, res) => {
     // ============================================
 
     const apiKey = process.env.GEMINI_API_KEY;
-    const geminiModel = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+    const configuredModel = process.env.GEMINI_MODEL;
+    const candidateModels = Array.from(
+      new Set(
+        [
+          configuredModel && configuredModel !== "gemini-2.5-flash"
+            ? configuredModel
+            : null,
+          "gemini-3.5-flash",
+          "gemini-flash-latest",
+          "gemini-3.5-flash-lite",
+          "gemini-flash-lite-latest",
+        ].filter(Boolean)
+      )
+    );
 
     if (!apiKey) {
       return res.status(500).json({
@@ -189,47 +202,59 @@ exports.createAIBlogCtrl = async (req, res) => {
       });
     }
 
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [
-              {
-                text: systemPrompt,
-              },
-            ],
+    let response = null;
+    let data = null;
+    for (const geminiModel of candidateModels) {
+      response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${apiKey}`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
           },
-
-          contents: [
-            {
-              role: "user",
+          body: JSON.stringify({
+            systemInstruction: {
               parts: [
                 {
-                  text: `The title of the post is: "${postTitle}"`,
+                  text: systemPrompt,
                 },
               ],
             },
-          ],
 
-          generationConfig: {
-            responseMimeType: "application/json",
-          },
-        }),
+            contents: [
+              {
+                role: "user",
+                parts: [
+                  {
+                    text: `The title of the post is: "${postTitle}"`,
+                  },
+                ],
+              },
+            ],
+
+            generationConfig: {
+              responseMimeType: "application/json",
+            },
+          }),
+        }
+      );
+
+      data = await response.json();
+      if (response.ok) {
+        break;
       }
-    );
+      // Retry with the next fallback model if deprecated (404) or temporarily overloaded (429/503)
+      if (![404, 429, 503].includes(response.status)) {
+        break;
+      }
+    }
 
-    const data = await response.json();
-    if (!response.ok) {
+    if (!response || !response.ok) {
       console.error("Gemini API Error:", JSON.stringify(data, null, 2));
 
-      return res.status(response.status).json({
+      return res.status(response?.status || 502).json({
         message: "Error from Gemini API",
-        error: data.error?.message || "Unknown Gemini API error",
+        error: data?.error?.message || "Unknown Gemini API error",
       });
     }
 
@@ -248,7 +273,11 @@ exports.createAIBlogCtrl = async (req, res) => {
     let aiData;
 
     try {
-      aiData = JSON.parse(responseText);
+      const cleanedJson = responseText
+        .trim()
+        .replace(/^```(?:json)?\s*/i, "")
+        .replace(/\s*```$/i, "");
+      aiData = JSON.parse(cleanedJson);
     } catch (parseError) {
       console.error("Gemini returned invalid JSON:", responseText);
 
@@ -266,13 +295,13 @@ exports.createAIBlogCtrl = async (req, res) => {
         console.error("Error parsing galleryMeta:", err);
       }
     }
-    const uploadedImage = await cloudinaryUploadImage(featuredImageFile.path);
+    const uploadedImage = await cloudinaryUploadImage(featuredImageFile, "blogs");
 
     let uploadedGallery = [];
 
     if (galleryImageFiles.length > 0) {
       const uploadPromises = galleryImageFiles.map((file) =>
-        cloudinaryUploadImage(file.path)
+        cloudinaryUploadImage(file, "blogs")
       );
 
       const results = await Promise.all(uploadPromises);
@@ -286,19 +315,27 @@ exports.createAIBlogCtrl = async (req, res) => {
           : null,
       }));
     }
-    
-    if (!aiData.tags || !aiData.metaTitle || !aiData.metaDescription) {
-      return res.status(500).json({
-        message: "tags and meta are required!",
-      });
+
+    let finalSlug =
+      (aiData.slug || postTitle)
+        .toString()
+        .toLowerCase()
+        .trim()
+        .replace(/[^\w\s-]/g, "")
+        .replace(/[\s_-]+/g, "-")
+        .replace(/^-+|-+$/g, "") || `blog-${Date.now()}`;
+    const existingSlug = await Blog.exists({ slug: finalSlug });
+    if (existingSlug) {
+      finalSlug = `${finalSlug}-${Date.now().toString(36)}`;
     }
+
     const newBlog = await BlogService.createBlog({
       title: postTitle,
-      slug: aiData.slug,
-      category: aiData.category,
-      tags: aiData.tags,
-      metaTitle: aiData.metaTitle,
-      metaDescription: aiData.metaDescription,
+      slug: finalSlug,
+      category: aiData.category || "Real Estate",
+      tags: Array.isArray(aiData.tags) && aiData.tags.length > 0 ? aiData.tags : ["marrakech", "luxury-real-estate"],
+      metaTitle: aiData.metaTitle || postTitle.slice(0, 60),
+      metaDescription: aiData.metaDescription || postTitle.slice(0, 160),
       featuredImageAlt: featuredImageAlt,
       user: user,
       image: {

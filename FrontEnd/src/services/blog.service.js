@@ -228,12 +228,11 @@ export const createAIBlogAPI = async (data) => {
       formData.append("galleryMeta", JSON.stringify(galleryMeta));
     }
 
-    // ⚠️ Endpoint jdid dyal AI li qadina f l-Backend
     const response = await axiosInstance.post("/api/blog/createaiblog", formData, {
       headers: {
-        "Content-Type": "multipart/form-data",
         Authorization: `Bearer ${accessToken}`,
       },
+      timeout: 120000,
     });
 
     return response;

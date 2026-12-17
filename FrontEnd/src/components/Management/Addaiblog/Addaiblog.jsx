@@ -90,7 +90,11 @@ export default function AddAIBlogCMS() {
       setFeaturedImagePreview(null);
       setGalleryItems([]);
     } catch (err) {
-      toast.error("Failed to generate AI blog!");
+      const serverMsg =
+        err?.response?.data?.error ||
+        err?.response?.data?.message ||
+        "Failed to generate AI blog!";
+      toast.error(serverMsg);
     } finally {
       setIsSubmitting(false);
     }
