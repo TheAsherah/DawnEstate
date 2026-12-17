@@ -253,7 +253,7 @@ export default function PropertiesPage() {
                     <SelectContent className={selectContentClass}>
                       <SelectItem value="all">All Types</SelectItem>
                       <SelectItem value="sale">{t("sale") || "Sale"}</SelectItem>
-                      <SelectItem value="rent">{t("rent") || "Rent / Airbnb"}</SelectItem>
+                      <SelectItem value="rent">{t("rent") || "Rent"}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -347,7 +347,7 @@ export default function PropertiesPage() {
 
                         <div className={`absolute top-6 ${isRTL ? "right-6" : "left-6"} flex flex-col gap-2`}>
                           <span className="bg-warm-brown text-white text-[9px] tracking-[0.25em] uppercase px-3.5 py-1.5 rounded-lg font-semibold">
-                            {property.prestation === "sale" ? "For Sale" : "For Rent / Airbnb"}
+                            {property.prestation === "sale" ? "For Sale" : "For Rent"}
                           </span>
 
                           <span className="backdrop-blur-md bg-black/80 text-white text-[9px] tracking-[0.25em] uppercase px-3.5 py-1.5 rounded-lg border border-white/10 font-semibold">

@@ -447,7 +447,7 @@ export default function AddPropertyCMS() {
 
             <div>
               <label className="block text-[10px] uppercase tracking-[0.2em] text-zinc-400 mb-2 font-semibold">
-                {t("prestation") || "Type"} (Sale / Airbnb)
+                {t("prestation") || "Type"} (Sale / Rent)
               </label>
               <select
                 name="prestation"
@@ -458,7 +458,7 @@ export default function AddPropertyCMS() {
                 }`}
               >
                 <option value="sale" className={isDark ? "bg-zinc-900 text-white" : ""}>{t("sale") || "Sale"}</option>
-                <option value="rent" className={isDark ? "bg-zinc-900 text-white" : ""}>{t("rent") || "Rent / Airbnb"}</option>
+                <option value="rent" className={isDark ? "bg-zinc-900 text-white" : ""}>{t("rent") || "Rent"}</option>
               </select>
             </div>
 

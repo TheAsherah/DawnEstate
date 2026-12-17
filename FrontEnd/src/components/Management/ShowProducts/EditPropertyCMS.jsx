@@ -258,7 +258,7 @@ export default function EditPropertyCMS({ propertyId, onBack }) {
               className={inputClass}
             >
               <option value="sale">Sale</option>
-              <option value="rent">Rent / Airbnb</option>
+              <option value="rent">Rent</option>
             </select>
           </div>
         </div>

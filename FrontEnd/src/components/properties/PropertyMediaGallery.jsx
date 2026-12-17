@@ -414,7 +414,7 @@ export function PropertyHeroCarousel({
             <div className="space-y-6">
               <div className="flex flex-wrap items-center gap-4">
                 <Badge className="bg-warm-brown text-white text-[10px] tracking-[0.4em] uppercase rounded-none px-6 py-2 border-none">
-                  {prestation === "sale" ? "For Sale" : "For Rent / Airbnb"}
+                  {prestation === "sale" ? "For Sale" : "For Rent"}
                 </Badge>
                 <PropertyStatusPill status={availabilityStatus} />
                 <span className="text-white/70 text-[10px] tracking-[0.4em] uppercase font-medium">
