@@ -23,6 +23,10 @@ import {
   createBlogAPI,
 } from "@/services/blog.service";
 import { translations } from "@/i18n/translations";
+import {
+  optimizeImageForUpload,
+  optimizeImagesForUpload,
+} from "@/utils/compressImage";
 
 export default function AddAIBlogCMS() {
   const mode = useSelector((state) => state.theme?.mode) || "dark";
@@ -105,17 +109,18 @@ export default function AddAIBlogCMS() {
   }, [quill, hasDraft, viewTab]);
 
   /* ================= MEDIA HANDLERS ================= */
-  const handleFeaturedImageChange = (e) => {
+  const handleFeaturedImageChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       return toast.error("Only JPEG, PNG, or WEBP allowed!");
     }
-    setFeaturedImage(file);
-    setFeaturedImagePreview(URL.createObjectURL(file));
+    const optimized = await optimizeImageForUpload(file);
+    setFeaturedImage(optimized);
+    setFeaturedImagePreview(URL.createObjectURL(optimized));
   };
 
-  const handleGalleryChange = (e) => {
+  const handleGalleryChange = async (e) => {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
     const validFiles = files.filter((f) =>
@@ -123,7 +128,8 @@ export default function AddAIBlogCMS() {
     );
     const remaining = Math.max(0, 20 - galleryItems.length);
     const allowed = validFiles.slice(0, remaining);
-    const newItems = allowed.map((file) => ({
+    const optimizedFiles = await optimizeImagesForUpload(allowed);
+    const newItems = optimizedFiles.map((file) => ({
       file,
       preview: URL.createObjectURL(file),
       alt: "",

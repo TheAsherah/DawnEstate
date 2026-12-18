@@ -15,6 +15,10 @@ import {
 } from "react-icons/fi";
 import "quill/dist/quill.snow.css";
 import {  createPropertyAPI } from "@/services/user.service";
+import {
+  optimizeImageForUpload,
+  optimizeImagesForUpload,
+} from "@/utils/compressImage";
 
 /* ================= Utils ================= */
 const slugify = (str = "") =>
@@ -95,14 +99,15 @@ export default function AddPropertyCMS() {
     setForm((p) => ({ ...p, [name]: value }));
   };
 
-  const handleMainImage = (e) => {
+  const handleMainImage = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setMainImage(file);
-    setMainPreview(URL.createObjectURL(file));
+    const optimized = await optimizeImageForUpload(file);
+    setMainImage(optimized);
+    setMainPreview(URL.createObjectURL(optimized));
   };
 
-  const handleGallery = (e) => {
+  const handleGallery = async (e) => {
     const files = Array.from(e.target.files || []);
     const remaining = Math.max(0, 30 - gallery.length);
     if (files.length > remaining) {
@@ -110,8 +115,9 @@ export default function AddPropertyCMS() {
     }
     const allowed = files.slice(0, remaining);
     if (allowed.length === 0) return;
-    setGallery((p) => [...p, ...allowed]);
-    const newPreviews = allowed.map((file) => URL.createObjectURL(file));
+    const optimizedFiles = await optimizeImagesForUpload(allowed);
+    setGallery((p) => [...p, ...optimizedFiles]);
+    const newPreviews = optimizedFiles.map((file) => URL.createObjectURL(file));
     setGalleryPreviews((p) => [...p, ...newPreviews]);
   };
 
