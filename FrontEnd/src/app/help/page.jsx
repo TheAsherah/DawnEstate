@@ -3,8 +3,9 @@
 
 import React, { useState } from "react";
 import { motion } from "framer-motion";
-import { Upload } from "lucide-react";
+import { Upload, X } from "lucide-react";
 import { useSelector } from "react-redux";
+import { toast } from "react-toastify";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -67,21 +68,67 @@ export default function HelpPage() {
   }`;
 
   function handleImageUpload(e) {
-    console.log("Images upload clicked (Static Demo)");
+    const files = Array.from(e.target.files || []);
+    const previews = files.map((file) => ({
+      name: file.name,
+      url: URL.createObjectURL(file),
+    }));
+    setFormData((prev) => ({
+      ...prev,
+      images: [...prev.images, ...previews],
+    }));
+    e.target.value = "";
   }
 
   function handleVideoUpload(e) {
-    console.log("Videos upload clicked (Static Demo)");
+    const files = Array.from(e.target.files || []);
+    const previews = files.map((file) => ({
+      name: file.name,
+      url: URL.createObjectURL(file),
+    }));
+    setFormData((prev) => ({
+      ...prev,
+      videos: [...prev.videos, ...previews],
+    }));
+    e.target.value = "";
   }
 
-  function removeImage(index) {}
+  function removeImage(index) {
+    setFormData((prev) => {
+      const target = prev.images[index];
+      if (target) URL.revokeObjectURL(target.url);
+      return { ...prev, images: prev.images.filter((_, i) => i !== index) };
+    });
+  }
 
-  function removeVideo(index) {}
+  function removeVideo(index) {
+    setFormData((prev) => {
+      const target = prev.videos[index];
+      if (target) URL.revokeObjectURL(target.url);
+      return { ...prev, videos: prev.videos.filter((_, i) => i !== index) };
+    });
+  }
 
   function handleSubmit(e) {
     e.preventDefault();
-    console.log("Form submitted (Static Demo)", formData);
-    alert("Estimation request submitted successfully! (Static Demo)");
+    const summary = [
+      `Property Estimation Request - Dawn Estate`,
+      `Name: ${formData.name}`,
+      `Email: ${formData.email}`,
+      formData.phone ? `Phone: ${formData.phone}` : null,
+      formData.propertyType ? `Type: ${formData.propertyType}` : null,
+      formData.city ? `City: ${formData.city}` : null,
+      formData.surface ? `Surface: ${formData.surface} m²` : null,
+      formData.message ? `Details: ${formData.message}` : null,
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const whatsappUrl = `https://wa.me/212762829992?text=${encodeURIComponent(
+      summary
+    )}`;
+    window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+    toast.success("Estimation request prepared! Complete sending via WhatsApp.");
   }
 
   return (
@@ -424,6 +471,22 @@ export default function HelpPage() {
                       className="hidden"
                     />
                   </label>
+                  {formData.images.length > 0 && (
+                    <div className="grid grid-cols-3 gap-2">
+                      {formData.images.map((img, i) => (
+                        <div key={i} className="relative aspect-square border border-border overflow-hidden group">
+                          <img src={img.url} alt={img.name} className="w-full h-full object-cover" />
+                          <button
+                            type="button"
+                            onClick={() => removeImage(i)}
+                            className="absolute top-1 right-1 p-1 bg-black/80 text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Videos */}
@@ -475,6 +538,22 @@ export default function HelpPage() {
                       className="hidden"
                     />
                   </label>
+                  {formData.videos.length > 0 && (
+                    <div className="grid grid-cols-3 gap-2">
+                      {formData.videos.map((vid, i) => (
+                        <div key={i} className="relative aspect-square border border-border overflow-hidden group">
+                          <video src={vid.url} className="w-full h-full object-cover" />
+                          <button
+                            type="button"
+                            onClick={() => removeVideo(i)}
+                            className="absolute top-1 right-1 p-1 bg-black/80 text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

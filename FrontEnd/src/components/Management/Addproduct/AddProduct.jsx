@@ -15,6 +15,10 @@ import {
 } from "react-icons/fi";
 import "quill/dist/quill.snow.css";
 import {  createPropertyAPI } from "@/services/user.service";
+import {
+  optimizeImageForUpload,
+  optimizeImagesForUpload,
+} from "@/utils/compressImage";
 
 /* ================= Utils ================= */
 const slugify = (str = "") =>
@@ -26,7 +30,8 @@ const slugify = (str = "") =>
     .replace(/^-+|-+$/g, "");
 
 export default function AddPropertyCMS() {
-  const t = (key) => translations.en[key] || key;
+  const language = useSelector((state) => state.lang?.language) || "en";
+  const t = (key) => translations[language]?.[key] || translations.en[key] || key;
 
   const mode = useSelector((state) => state.theme?.mode) || "dark";
   const isDark = mode === "dark";
@@ -36,6 +41,14 @@ export default function AddPropertyCMS() {
   const [mainPreview, setMainPreview] = useState(null);
   const [gallery, setGallery] = useState([]);
   const [galleryPreviews, setGalleryPreviews] = useState([]);
+  const [customRates, setCustomRates] = useState([]);
+  const [draftRate, setDraftRate] = useState({
+    startDate: "",
+    endDate: "",
+    pricePerNight: "",
+    label: "",
+  });
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const mainRef = useRef(null);
   const galleryRef = useRef(null);
@@ -44,6 +57,7 @@ export default function AddPropertyCMS() {
     title: "",
     slug: "",
     price: "",
+    pricingMode: "fixed",
     category: "villa",
     prestation: "sale",
     city: "Marrakech",
@@ -85,17 +99,25 @@ export default function AddPropertyCMS() {
     setForm((p) => ({ ...p, [name]: value }));
   };
 
-  const handleMainImage = (e) => {
+  const handleMainImage = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setMainImage(file);
-    setMainPreview(URL.createObjectURL(file));
+    const optimized = await optimizeImageForUpload(file);
+    setMainImage(optimized);
+    setMainPreview(URL.createObjectURL(optimized));
   };
 
-  const handleGallery = (e) => {
+  const handleGallery = async (e) => {
     const files = Array.from(e.target.files || []);
-    setGallery((p) => [...p, ...files]);
-    const newPreviews = files.map((file) => URL.createObjectURL(file));
+    const remaining = Math.max(0, 30 - gallery.length);
+    if (files.length > remaining) {
+      toast.warn("Maximum 30 gallery photos allowed per property.");
+    }
+    const allowed = files.slice(0, remaining);
+    if (allowed.length === 0) return;
+    const optimizedFiles = await optimizeImagesForUpload(allowed);
+    setGallery((p) => [...p, ...optimizedFiles]);
+    const newPreviews = optimizedFiles.map((file) => URL.createObjectURL(file));
     setGalleryPreviews((p) => [...p, ...newPreviews]);
   };
 
@@ -104,17 +126,102 @@ export default function AddPropertyCMS() {
     setGalleryPreviews((p) => p.filter((_, i) => i !== index));
   };
 
+  const handleAddDraftRate = () => {
+    const start = draftRate.startDate;
+    const end = draftRate.endDate || draftRate.startDate;
+    const rateNum = Number(String(draftRate.pricePerNight || "").replace(/,/g, "").trim());
+    if (!start) {
+      return toast.error("Please select a start date for the rate.");
+    }
+    if (end < start) {
+      return toast.error("End date must be on or after start date.");
+    }
+    if (!Number.isFinite(rateNum) || rateNum <= 0) {
+      return toast.error("Please enter a valid nightly price.");
+    }
+    setCustomRates((prev) => [
+      ...prev,
+      {
+        startDate: start,
+        endDate: end,
+        pricePerNight: rateNum,
+        label: draftRate.label.trim(),
+      },
+    ]);
+    setDraftRate({ startDate: "", endDate: "", pricePerNight: "", label: "" });
+  };
+
+  const removeDraftRate = (index) => {
+    setCustomRates((prev) => prev.filter((_, i) => i !== index));
+  };
+
   const handleSubmit = async () => {
+    const cleanedPrice = String(form.price || "").replace(/,/g, "").trim();
+    const finalSlug = (form.slug || slugify(form.title)).trim();
+
+    if (!form.title.trim()) return toast.error("Property title is required.");
+    if (
+      form.pricingMode !== "on_request" &&
+      cleanedPrice !== "" &&
+      (Number.isNaN(Number(cleanedPrice)) || Number(cleanedPrice) < 0)
+    ) {
+      return toast.error("Please enter a valid numeric price or leave it empty.");
+    }
+    if (!form.city.trim()) return toast.error("City is required.");
+    if (!mainImage) return toast.error("Please upload a main cover image.");
+
+    const effectivePricingMode =
+      form.pricingMode === "fixed" && cleanedPrice === ""
+        ? "on_request"
+        : form.pricingMode;
+
+    setIsSubmitting(true);
     try {
       await createPropertyAPI({
         ...form,
-        description,
+        slug: finalSlug,
+        pricingMode: effectivePricingMode,
+        price: effectivePricingMode === "on_request" ? "" : cleanedPrice,
+        customRates: effectivePricingMode === "calendar" ? customRates : [],
+        description: description || `<p>${form.title}</p>`,
         mainImage,
         gallery,
       });
       toast.success(t("propertySubmitted") || "Property published successfully!");
+      setForm({
+        title: "",
+        slug: "",
+        price: "",
+        pricingMode: "fixed",
+        category: "villa",
+        prestation: "sale",
+        city: "Marrakech",
+        address: "",
+        surface: "",
+        bedrooms: "",
+        bathrooms: "",
+        pool: "yes",
+        metaTitle: "",
+        metaDescription: "",
+      });
+      setCustomRates([]);
+      setDraftRate({ startDate: "", endDate: "", pricePerNight: "", label: "" });
+      setDescription("");
+      if (quill) quill.setText("");
+      setMainImage(null);
+      setMainPreview(null);
+      setGallery([]);
+      setGalleryPreviews([]);
     } catch (err) {
-      toast.error(t("error") || "Failed to publish property");
+      const serverMsg =
+        err?.response?.data?.error ||
+        err?.response?.data?.message ||
+        err?.message ||
+        t("error") ||
+        "Failed to publish property";
+      toast.error(serverMsg);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -143,12 +250,14 @@ export default function AddPropertyCMS() {
         </div>
 
         <motion.button
+          type="button"
           onClick={handleSubmit}
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.97 }}
-          className="bg-gradient-to-r from-warm-brown to-[#b3936c] hover:opacity-95 text-white text-xs uppercase tracking-[0.2em] font-semibold px-8 py-3 rounded-xl transition-all shadow-[0_4px_20px_rgba(197,168,128,0.3)] border border-[#dfc29e]/30"
+          disabled={isSubmitting}
+          whileHover={!isSubmitting ? { scale: 1.02 } : {}}
+          whileTap={!isSubmitting ? { scale: 0.97 } : {}}
+          className="bg-gradient-to-r from-warm-brown to-[#b3936c] hover:opacity-95 text-white text-xs uppercase tracking-[0.2em] font-semibold px-8 py-3 rounded-xl transition-all shadow-[0_4px_20px_rgba(197,168,128,0.3)] border border-[#dfc29e]/30 disabled:opacity-50"
         >
-          {t("publishProperty") || "Publish Property"}
+          {isSubmitting ? "Publishing..." : t("publishProperty") || "Publish Property"}
         </motion.button>
       </header>
 
@@ -344,7 +453,7 @@ export default function AddPropertyCMS() {
 
             <div>
               <label className="block text-[10px] uppercase tracking-[0.2em] text-zinc-400 mb-2 font-semibold">
-                {t("prestation") || "Type"} (Sale / Airbnb)
+                {t("prestation") || "Type"} (Sale / Rent)
               </label>
               <select
                 name="prestation"
@@ -355,7 +464,7 @@ export default function AddPropertyCMS() {
                 }`}
               >
                 <option value="sale" className={isDark ? "bg-zinc-900 text-white" : ""}>{t("sale") || "Sale"}</option>
-                <option value="rent" className={isDark ? "bg-zinc-900 text-white" : ""}>{t("rent") || "Rent / Airbnb"}</option>
+                <option value="rent" className={isDark ? "bg-zinc-900 text-white" : ""}>{t("rent") || "Rent"}</option>
               </select>
             </div>
 
@@ -381,21 +490,173 @@ export default function AddPropertyCMS() {
           </div>
 
           {/* Pricing Box */}
-          <div className={`p-6 rounded-2xl border shadow-xl backdrop-blur-sm space-y-3 transition-all ${
+          <div className={`p-6 rounded-2xl border shadow-xl backdrop-blur-sm space-y-4 transition-all ${
             isDark ? "bg-zinc-950/70 border-white/10" : "bg-white border-slate-200 shadow-sm"
           }`}>
             <label className="flex gap-2 items-center text-xs font-bold uppercase tracking-[0.25em] text-warm-brown">
-              <FiDollarSign className="text-warm-brown w-4 h-4" /> {t("priceLabel") || "Price"} (MAD / EUR)
+              <FiDollarSign className="text-warm-brown w-4 h-4" /> {t("pricingModeLabel") || "Pricing Mode"}
             </label>
-            <input
-              name="price"
-              placeholder="15,000,000"
-              value={form.price}
-              onChange={handleChange}
-              className={`w-full border p-3.5 rounded-xl text-sm outline-none transition-all ${
-                isDark ? "bg-zinc-900/60 border-white/10 text-white focus:border-warm-brown" : "bg-white border-slate-200 text-slate-900"
-              }`}
-            />
+
+            {/* 3 Pricing Mode Options */}
+            <div className="grid grid-cols-1 gap-2">
+              {[
+                { id: "fixed", label: t("pricingModeFixed") },
+                { id: "on_request", label: t("pricingModeOnRequest") },
+                { id: "calendar", label: t("pricingModeCalendar") },
+              ].map((opt) => {
+                const active = form.pricingMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() =>
+                      setForm((p) => ({
+                        ...p,
+                        pricingMode: opt.id,
+                        price: opt.id === "on_request" ? "" : p.price,
+                      }))
+                    }
+                    className={`w-full text-left px-4 py-2.5 rounded-xl border text-xs uppercase tracking-wider font-semibold transition-all cursor-pointer ${
+                      active
+                        ? "border-warm-brown bg-warm-brown/15 text-warm-brown"
+                        : isDark
+                        ? "border-white/10 bg-zinc-900/40 text-zinc-400 hover:border-white/25"
+                        : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {form.pricingMode !== "on_request" && (
+              <div className="space-y-1.5">
+                <input
+                  name="price"
+                  type="number"
+                  min="0"
+                  placeholder={
+                    form.pricingMode === "calendar"
+                      ? "Default / night (optional)"
+                      : "15000000 (optional)"
+                  }
+                  value={form.price}
+                  onChange={handleChange}
+                  className={`w-full border p-3.5 rounded-xl text-sm outline-none transition-all ${
+                    isDark ? "bg-zinc-900/60 border-white/10 text-white focus:border-warm-brown" : "bg-white border-slate-200 text-slate-900"
+                  }`}
+                />
+                <p className="text-[11px] text-zinc-400">
+                  {form.pricingMode === "calendar"
+                    ? t("pricingBaseNightlyHint")
+                    : t("pricingOptionalHint")}
+                </p>
+              </div>
+            )}
+
+            {form.pricingMode === "on_request" && (
+              <p className={`text-xs px-3 py-2.5 rounded-xl border ${
+                isDark
+                  ? "bg-zinc-900/50 border-white/10 text-zinc-300"
+                  : "bg-slate-50 border-slate-200 text-slate-600"
+              }`}>
+                {t("priceOnRequest")}
+              </p>
+            )}
+
+            {form.pricingMode === "calendar" && (
+              <div className={`pt-3 border-t space-y-3 ${isDark ? "border-white/10" : "border-slate-200"}`}>
+                <p className="text-[10px] uppercase tracking-[0.2em] text-warm-brown font-bold">
+                  {t("calendarAddRateTitle")}
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="date"
+                    value={draftRate.startDate}
+                    onChange={(e) =>
+                      setDraftRate((p) => ({ ...p, startDate: e.target.value }))
+                    }
+                    className={`border p-2.5 rounded-xl text-xs outline-none ${
+                      isDark ? "bg-zinc-900/60 border-white/10 text-white" : "bg-white border-slate-200 text-slate-900"
+                    }`}
+                  />
+                  <input
+                    type="date"
+                    min={draftRate.startDate || undefined}
+                    value={draftRate.endDate}
+                    onChange={(e) =>
+                      setDraftRate((p) => ({ ...p, endDate: e.target.value }))
+                    }
+                    className={`border p-2.5 rounded-xl text-xs outline-none ${
+                      isDark ? "bg-zinc-900/60 border-white/10 text-white" : "bg-white border-slate-200 text-slate-900"
+                    }`}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder={t("calendarRatePriceLabel")}
+                    value={draftRate.pricePerNight}
+                    onChange={(e) =>
+                      setDraftRate((p) => ({ ...p, pricePerNight: e.target.value }))
+                    }
+                    className={`border p-2.5 rounded-xl text-xs outline-none ${
+                      isDark ? "bg-zinc-900/60 border-white/10 text-white" : "bg-white border-slate-200 text-slate-900"
+                    }`}
+                  />
+                  <input
+                    type="text"
+                    placeholder={t("calendarRateLabelPlaceholder")}
+                    value={draftRate.label}
+                    onChange={(e) =>
+                      setDraftRate((p) => ({ ...p, label: e.target.value }))
+                    }
+                    className={`border p-2.5 rounded-xl text-xs outline-none ${
+                      isDark ? "bg-zinc-900/60 border-white/10 text-white" : "bg-white border-slate-200 text-slate-900"
+                    }`}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleAddDraftRate}
+                  className="w-full py-2.5 rounded-xl border border-warm-brown/50 bg-warm-brown/15 hover:bg-warm-brown/25 text-warm-brown text-[11px] uppercase tracking-widest font-semibold transition-all cursor-pointer"
+                >
+                  + {t("calendarAddRateBtn")}
+                </button>
+
+                {customRates.length > 0 && (
+                  <div className="space-y-1.5 pt-1">
+                    {customRates.map((r, idx) => (
+                      <div
+                        key={`${r.startDate}-${r.endDate}-${idx}`}
+                        className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs ${
+                          isDark
+                            ? "bg-zinc-900/60 border-white/10 text-zinc-200"
+                            : "bg-slate-50 border-slate-200 text-slate-700"
+                        }`}
+                      >
+                        <div className="truncate">
+                          <span className="font-semibold text-warm-brown">
+                            {Number(r.pricePerNight).toLocaleString()} MAD
+                          </span>{" "}
+                          · {r.startDate} → {r.endDate}
+                          {r.label ? ` (${r.label})` : ""}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => removeDraftRate(idx)}
+                          className="text-red-400 hover:text-red-300 text-xs font-bold px-1.5 cursor-pointer"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Main Cover Image */}

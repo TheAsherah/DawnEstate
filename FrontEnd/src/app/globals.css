@@ -1,7 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
 
-@import "tailwindcss";
-@import "tw-animate-css";
+/* Blog editorial styles (Tailwind CSS v4 is already loaded globally via layout.jsx) */
 
 /* ═══════════════════════════════════════════════════════
    MOORIA GROUP — MODERN B2B EDITORIAL DESIGN SYSTEM

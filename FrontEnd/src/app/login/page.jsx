@@ -28,13 +28,22 @@ export default function Login() {
     try {
       const res = await userLoginAPI(email, password);
 
-      dispatch(login(res.data.token));
+      dispatch(
+        login({
+          token: res.data.token,
+          role: res.data.role || "admin",
+          username: res.data.username,
+        })
+      );
       dispatch(setAdminId(res.data.adminId));
 
       toast.success(res.data.message);
       router.push("/dashboard");
     } catch (err) {
-      setError("Invalid email or password. Please try again.");
+      setError(
+        err?.response?.data?.message ||
+          "Invalid email or password. Please try again."
+      );
     } finally {
       setLoading(false);
     }
@@ -207,9 +216,15 @@ export default function Login() {
             </div>
 
             {/* Forgot password */}
-            <div className="flex justify-end">
+            <div className="flex items-center justify-between">
               <Link
-                href="/sendmail"
+                href="/register"
+                className="text-xs text-gray-400 hover:text-white transition-colors"
+              >
+                Create an account
+              </Link>
+              <Link
+                href="/forgot-password"
                 className="text-xs text-[#C6A66B] hover:text-[#E0C38D] transition-colors"
               >
                 Forgot password?

@@ -1,22 +1,24 @@
 import axios from "axios";
 import { checkTokenExpiry } from "../utils/checkTokenExpiry";
+import { API_BASE_URL } from "../utils/apiConfig";
 import { logout } from "../redux/slices/adminSlice";
 import store from "../redux/store";
-// http://localhost:5000
-// https://backend-dawn.vercel.app
+
 const axiosInstance = axios.create({
-  baseURL: "https://backend-dawn.vercel.app",
+  baseURL: API_BASE_URL,
 });
 
 axiosInstance.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem("accessToken");
+    if (typeof window !== "undefined") {
+      const token = localStorage.getItem("accessToken");
 
-    if (token) {
-      if (!checkTokenExpiry(token)) {
-        config.headers.Authorization = `Bearer ${token}`;
-      } else {
-        store.dispatch(logout());
+      if (token) {
+        if (!checkTokenExpiry(token)) {
+          config.headers.Authorization = `Bearer ${token}`;
+        } else {
+          store.dispatch(logout());
+        }
       }
     }
 

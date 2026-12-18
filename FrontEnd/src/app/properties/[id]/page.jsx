@@ -3,29 +3,38 @@ import { Header } from "@/components/home/Header";
 import Link from "next/link";
 import { MapPin, Maximize, Bath, Bed, Waves, ArrowLeft, Share2, User } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import {
+  PropertyStatusPill,
+  PropertyUnavailableNotice,
+} from "@/components/properties/PropertyStatus";
+import AvailabilityCalendar from "@/components/properties/AvailabilityCalendar";
+import {
+  PropertyHeroCarousel,
+  PropertyGalleryGrid,
+} from "@/components/properties/PropertyMediaGallery";
+import { getPropertyDisplayPrice } from "@/utils/propertyPricing";
+import { isPropertyAvailable } from "@/utils/propertyStatus";
+import { API_BASE_URL, SITE_URL } from "@/utils/apiConfig";
 
 // 1. Fetch Property by slug (Server Side)
 async function fetchProduct(id) {
-    try {
-      const res = await fetch(
-        `https://backend-dawn.vercel.app/api/properties/${id}`,
-        {
-          next: { revalidate: 60 }, 
-        }
-      );
-      if (!res.ok) return null;
-      return res.json();
-    } catch (error) {
-      console.error("SEO Fetch Error:", error);
-      return null;
-    }
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/properties/${encodeURIComponent(id)}`, {
+      next: { revalidate: 60 },
+    });
+    if (!res.ok) return null;
+    return res.json();
+  } catch (error) {
+    console.error("SEO Fetch Error:", error);
+    return null;
   }
+}
 
 // 2. Dynamic Metadata for SEO & OpenGraph
 export async function generateMetadata({ params }) {
   const { id } = await params;
   const property = await fetchProduct(id);
-  const baseUrl = "https://www.dawne-state.com"; // bdel domain dyalk
+  const baseUrl = SITE_URL;
 
   if (!property) {
     return {
@@ -40,7 +49,7 @@ export async function generateMetadata({ params }) {
     `Discover ${property.title}, a luxury ${property.category} located in ${property.city}, Morocco.`
   ).slice(0, 160);
   const imageUrl = property.mainImage?.url || `${baseUrl}/og-image.jpg`;
-  const propertyUrl = `${baseUrl}/properties/${property.slug || slug}`;
+  const propertyUrl = `${baseUrl}/properties/${property.slug || id}`;
 
   return {
     title,
@@ -72,9 +81,10 @@ export async function generateMetadata({ params }) {
     },
     other: {
       "og:type": "product",
-      "product:price:amount": property.price,
-      "product:price:currency": "MAD",
-      "product:availability": "instock",
+      ...(property.price != null ? { "product:price:amount": property.price, "product:price:currency": "MAD" } : {}),
+      "product:availability": isPropertyAvailable(property.availabilityStatus)
+        ? "instock"
+        : "out of stock",
     },
   };
 }
@@ -100,6 +110,7 @@ export default async function PropertyDetailPage({ params }) {
   }
 
   const whatsappNumber = "212762829992";
+  const isUnavailable = !isPropertyAvailable(property.availabilityStatus);
 
   // Gather all images (Main + Gallery)
   const allImages = [
@@ -107,24 +118,7 @@ export default async function PropertyDetailPage({ params }) {
     ...(property.gallery?.map((img) => img.url) || []),
   ].filter(Boolean);
 
-  const formatPrice = (price) => {
-    if (!price) return { amount: "On Request", currency: "" };
-    const numPrice = parseFloat(price.toString().replace(/,/g, ""));
-    const parts = new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "MAD",
-      minimumFractionDigits: 0,
-    }).formatToParts(numPrice);
-
-    return {
-      amount: parts
-        .filter((part) => part.type !== "currency" && part.type !== "literal")
-        .map((part) => part.value)
-        .join("")
-        .trim(),
-      currency: parts.find((part) => part.type === "currency")?.value || "MAD",
-    };
-  };
+  const priceDisplay = getPropertyDisplayPrice(property);
 
   // JSON-LD Real Estate Schema
   const propertyJsonLd = {
@@ -142,8 +136,10 @@ export default async function PropertyDetailPage({ params }) {
     offers: {
       "@type": "Offer",
       priceCurrency: "MAD",
-      price: String(property.price),
-      availability: "https://schema.org/InStock",
+      ...(priceDisplay.numericValue != null ? { price: String(priceDisplay.numericValue) } : {}),
+      availability: isPropertyAvailable(property.availabilityStatus)
+        ? "https://schema.org/InStock"
+        : "https://schema.org/SoldOut",
     },
   };
 
@@ -165,37 +161,17 @@ export default async function PropertyDetailPage({ params }) {
       </Link>
 
       {/* Hero Gallery Section */}
-      <section className="relative h-[85vh] overflow-hidden">
-        <img
-          src={allImages[0] || "/placeholder.jpg"}
-          alt={property.title}
-          className="w-full h-full object-cover grayscale-[0.2]"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-black/30" />
-
-        <div className="absolute bottom-20 left-0 right-0">
-          <div className="max-w-7xl mx-auto px-6 lg:px-8">
-            <div className="space-y-6">
-              <div className="flex items-center gap-4">
-                <Badge className="bg-warm-brown text-white text-[10px] tracking-[0.4em] uppercase rounded-none px-6 py-2 border-none">
-                  {property.prestation === "sale" ? "For Sale" : "For Rent / Airbnb"}
-                </Badge>
-                <span className="text-muted-foreground text-[10px] tracking-[0.4em] uppercase font-medium">
-                  /{property.category}
-                </span>
-              </div>
-              <h1 className="text-5xl md:text-7xl font-serif text-white max-w-4xl leading-tight">
-                {property.title}
-              </h1>
-              <div className="flex items-center text-warm-brown text-sm tracking-[0.3em] font-medium uppercase">
-                <MapPin className="w-4 h-4 mr-3" />
-                {property.address ? `${property.address}, ` : ""}
-                {property.city || "Marrakech"}, MOROCCO
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* Auto-Swiping Hero Carousel + Zoom Lightbox */}
+      <PropertyHeroCarousel
+        images={allImages}
+        title={property.title}
+        prestation={property.prestation}
+        category={property.category}
+        availabilityStatus={property.availabilityStatus}
+        address={property.address}
+        city={property.city || "Marrakech"}
+        isUnavailable={isUnavailable}
+      />
 
       <div className="max-w-7xl mx-auto px-6 lg:px-8 py-32">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-24">
@@ -223,26 +199,8 @@ export default async function PropertyDetailPage({ params }) {
               ))}
             </div>
 
-            {/* Gallery Grid */}
-            {allImages.length > 1 && (
-              <div className="space-y-12">
-                <h3 className="text-3xl font-serif text-muted-foreground">Gallery</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  {allImages.map((img, i) => (
-                    <div
-                      key={i}
-                      className="aspect-square bg-muted overflow-hidden border border-border rounded-xl shadow-lg"
-                    >
-                      <img
-                        src={img}
-                        alt={`Gallery ${i}`}
-                        className="w-full h-full object-cover grayscale-[0.2] hover:grayscale-0 transition-all duration-700 hover:scale-105"
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+            {/* Clickable Zoomable Gallery Grid */}
+            <PropertyGalleryGrid images={allImages} title={property.title} />
 
             {/* Description */}
             <div className="space-y-12 max-w-3xl">
@@ -254,24 +212,45 @@ export default async function PropertyDetailPage({ params }) {
             </div>
           </div>
 
-          {/* Sidebar / Contact */}
+          {/* Sidebar / Contact & Stay Date Estimator */}
           <div className="lg:col-span-4">
-            <div className="sticky top-32 space-y-12 bg-card border border-border p-12 rounded-2xl shadow-xl">
-              <div className="space-y-4">
+            <div className="sticky top-28 space-y-8 bg-card border border-border p-8 sm:p-10 rounded-2xl shadow-xl">
+              <div className="space-y-3">
                 <span className="text-warm-brown text-[10px] tracking-[0.4em] uppercase font-medium">
                   INQUIRY PRICE
                 </span>
                 <p className="whitespace-nowrap text-3xl sm:text-4xl font-light tracking-wide">
                   <span className="block font-semibold text-warm-brown">
-                    {formatPrice(property.price).amount}
+                    {priceDisplay.amount}
                   </span>
-                  <span className="block text-xs sm:text-sm tracking-[0.3em] text-muted-foreground mt-1">
-                    {formatPrice(property.price).currency}
-                  </span>
+                  {priceDisplay.currency && (
+                    <span className="block text-xs sm:text-sm tracking-[0.3em] text-muted-foreground mt-1">
+                      {priceDisplay.currency}
+                    </span>
+                  )}
                 </p>
               </div>
 
-              <div className="pt-12 border-t border-border space-y-8">
+              {/* Integrated Modern Stay Date Selector & Full-Stay Price Calculator */}
+              {(property.prestation === "rent" ||
+                property.category === "daily-renting" ||
+                property.pricingMode === "calendar") &&
+                !isUnavailable && (
+                  <div className="pt-6 border-t border-border">
+                    <AvailabilityCalendar
+                      propertyId={property._id}
+                      propertyTitle={property.title}
+                      propertyCity={property.city || "Marrakech"}
+                      basePrice={property.price ?? null}
+                      initialBookedRanges={property.bookedRanges || []}
+                      initialCustomRates={property.customRates || []}
+                      whatsappNumber={whatsappNumber}
+                      variant="sidebar"
+                    />
+                  </div>
+                )}
+
+              <div className="pt-6 border-t border-border space-y-6">
                 <div className="flex items-center gap-6">
                   <div className="w-16 h-16 bg-muted flex items-center justify-center border border-border rounded-xl">
                     <User className="w-8 h-8 text-warm-brown" />
@@ -284,6 +263,9 @@ export default async function PropertyDetailPage({ params }) {
                   </div>
                 </div>
 
+                {isUnavailable ? (
+                  <PropertyUnavailableNotice status={property.availabilityStatus} />
+                ) : (
                 <div className="space-y-4 pt-8">
                   <a
                     href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
@@ -307,6 +289,7 @@ export default async function PropertyDetailPage({ params }) {
                     REQUEST VIEWING
                   </a>
                 </div>
+                )}
               </div>
             </div>
           </div>

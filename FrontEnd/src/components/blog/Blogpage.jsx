@@ -98,27 +98,26 @@ function BlogPage() {
     return blogData.filter((b) => b.category === selectedCategory);
   }, [blogData, selectedCategory]);
 
-  // Dynamic Blog List Schema for Google Search Engine indexing
   const blogListSchema = useMemo(() => {
     return {
       "@context": "https://schema.org",
       "@type": "Blog",
-      name: "Mooria Group Botanical Insights",
-      description: "Analysis on Moroccan botanical exports, organic formulations, and OEM private label strategies.",
+      name: "Dawn Estate Journal & Insights",
+      description: "Insights on Marrakech luxury real estate, architecture, and property investment.",
       blogPost: filteredBlogs.map((post) => ({
         "@type": "BlogPosting",
         headline: post.postTitle || post.title,
-        image: post.image?.url || "https://www.mooriagroup.com/og-image.jpg",
+        image: post.image?.url || "https://www.dawnestate.com/hero-desktop.webp",
         datePublished: new Date(
           post.publishedAt || post.createdAt || Date.now()
         ).toISOString(),
-        url: `https://www.mooriagroup.com/blog/${post.slug || post._id}`,
+        url: `https://www.dawnestate.com/blog/${post.slug || post._id}`,
       })),
     };
   }, [filteredBlogs]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAFAFF] text-[#0F1115] font-satoshi selection:bg-[#002855] selection:text-white antialiased">
+    <div className="min-h-screen flex flex-col bg-[#FAFAFF] text-[#0F1115] antialiased">
       <Header />
 
       {/* Structured Schema for Search Crawlers */}
@@ -132,18 +131,18 @@ function BlogPage() {
         <section className="pt-8 pb-14 relative">
           <div className="container mx-auto px-6 text-center max-w-3xl">
             <ScrollReveal>
-              <div className="inline-flex items-center gap-2 bg-[#002855]/5 border border-[#002855]/10 px-3.5 py-1.5 rounded-full mb-4">
-                <Sparkles size={13} className="text-[#B80C09]" />
-                <span className="text-[#002855] text-[10px] font-bold uppercase tracking-[0.2em]">
-                  Trade Desk & Market Analysis
+              <div className="inline-flex items-center gap-2 bg-[#927750]/10 border border-[#927750]/20 px-3.5 py-1.5 rounded-full mb-4">
+                <Sparkles size={13} className="text-[#927750]" />
+                <span className="text-[#927750] text-[10px] font-bold uppercase tracking-[0.2em]">
+                  Dawn Estate Editorial
                 </span>
               </div>
 
-              <h1 className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-[#0F1115] leading-[1.05] mb-4">
-                Journal & Insights
+              <h1 className="text-3xl sm:text-5xl font-serif tracking-tight text-[#0F1115] leading-[1.05] mb-4">
+                Journal &amp; Insights
               </h1>
               <p className="text-xs sm:text-sm text-[#0F1115]/60 max-w-lg mx-auto mb-8 font-medium leading-relaxed">
-                Expert perspective on Moroccan botanical exports, private label formulation, and international compliance standards.
+                Curated perspectives on Marrakech luxury residences, architecture, and Moroccan real estate investment.
               </p>
 
               
@@ -181,7 +180,7 @@ function BlogPage() {
                             fill
                             priority={postIdx < 3}
                             className="object-cover object-center group-hover:scale-105 transition-transform duration-500 ease-out"
-                            src={post.image?.url || "/placeholder.jpg"}
+                            src={post.image?.url || "/hero-desktop.webp"}
                             alt={post.postTitle || post.title || "Article Image"}
                             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                           />

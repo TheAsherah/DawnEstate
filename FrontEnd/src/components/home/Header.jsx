@@ -29,6 +29,8 @@ export function Header() {
   const navLinks = [
     { key: "home", label: t("home"), href: "/" },
     { key: "properties", label: t("properties"), href: "/properties" },
+    { key: "rental", label: t("entrustProperty"), href: "/location-saisonniere" },
+    { key: "blog", label: t("blog"), href: "/blog" },
     { key: "help", label: t("help"), href: "/help" },
     { key: "contact", label: t("contact"), href: "/contact" },
   ];

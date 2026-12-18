@@ -28,7 +28,7 @@ const injectBannersIntoContent = (htmlContent, galleryArray) => {
         <div class="co-gallery-frame">
           <img
             src="${img.url}"
-            alt="${img.alt || "Mooria group Masterpiece Details"}"
+            alt="${img.alt || "Dawn Estate Property Details"}"
             width="900" height="562"
             loading="lazy" decoding="async" fetchpriority="low"
             class="co-gallery-img"
@@ -80,10 +80,10 @@ export default function BlogContent({ blog }) {
                 {/* Author badge */}
                 <div className="co-author">
                   <div className="co-author-avatar" aria-hidden="true">
-                    CO
+                    DE
                   </div>
                   <div className="co-author-info">
-                    <span className="co-author-name">Atelier Editorial</span>
+                    <span className="co-author-name">Dawn Estate Editorial</span>
                     <time
                       dateTime={blog.publishedAt || blog.createdAt}
                       className="co-date"
@@ -124,7 +124,7 @@ export default function BlogContent({ blog }) {
               </div>
               {/* Decorative label */}
               <div className="co-hero-label" aria-hidden="true">
-                Safi Studio · Abstract Form · Mineral Glaze
+                Dawn Estate · Marrakech · Luxury Real Estate
               </div>
             </div>
           )}

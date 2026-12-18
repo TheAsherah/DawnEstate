@@ -1,4 +1,6 @@
 const express = require("express");
+const os = require("os");
+const path = require("path");
 const {
   createblogCtrl,
   getblogsCtrl,
@@ -9,12 +11,16 @@ const {
   getSingleBlogCtrl,
   getblogsitemapCtrl,
   updateblogCTRL,
-  createAIBlogCtrl
+  createAIBlogCtrl,
+  generateAIBlogDraftCtrl,
 } = require("../controllers/blogcontroller");
 const { verifyToken } = require("../middlewares/authMiddleware");
 const router = express.Router();
 const multer = require("multer");
-const upload = multer({ dest: "/tmp/images/" }); 
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 15 * 1024 * 1024, files: 22 },
+});
 
 
 router.get("/", getblogsitemapCtrl);
@@ -25,22 +31,23 @@ router.get("/getallblogs", getallBlogsCtrl);
 router.get("/:slug", getSingleBlogCtrl);
 
 router.use(verifyToken);
+router.post("/generate-ai-draft", generateAIBlogDraftCtrl);
 router.post(
   "/createaiblog",
   upload.fields([
     { name: "featuredImage", maxCount: 1 },
-    { name: "galleryImages", maxCount: 10 },
+    { name: "galleryImages", maxCount: 20 },
   ]),
   createAIBlogCtrl
 );
 
 router.put("/updateblog/:id", updateblogCTRL);
 router.post(
-  "/AddBlog", 
+  "/AddBlog",
   upload.fields([
-    { name: "featuredImage", maxCount: 1 },    
-    { name: "galleryImages", maxCount: 10 }    
-  ]), 
+    { name: "featuredImage", maxCount: 1 },
+    { name: "galleryImages", maxCount: 20 },
+  ]),
   createblogCtrl
 );
 

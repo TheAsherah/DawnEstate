@@ -4,6 +4,7 @@ export const StaffregisterAPI = async (fullName, phone, email, password) => {
   if (typeof window === "undefined") return;
   try {
     const response = await axiosInstance.post("/api/user/register", {
+      name: fullName,
       fullName,
       phone,
       email,
@@ -12,6 +13,31 @@ export const StaffregisterAPI = async (fullName, phone, email, password) => {
     return response;
   } catch (error) {
     console.error("Error during user registration:", error);
+    throw error;
+  }
+};
+
+export const forgotPasswordAPI = async (email) => {
+  try {
+    const response = await axiosInstance.post("/api/user/forgot-password", {
+      email,
+    });
+    return response;
+  } catch (error) {
+    console.error("Error requesting password reset:", error);
+    throw error;
+  }
+};
+
+export const resetPasswordAPI = async (userId, otp, newPassword) => {
+  try {
+    const response = await axiosInstance.post(
+      `/api/user/forgot-password/${userId}/${otp}`,
+      { newPassword }
+    );
+    return response;
+  } catch (error) {
+    console.error("Error resetting password:", error);
     throw error;
   }
 };
@@ -183,6 +209,8 @@ export const createPropertyAPI = async (data) => {
     title,
     slug,
     price,
+    pricingMode,
+    customRates,
     category,
     prestation,
     city,
@@ -203,7 +231,13 @@ export const createPropertyAPI = async (data) => {
 
     formData.append("title", title);
     formData.append("slug", slug);
-    formData.append("price", price);
+    formData.append("price", price ?? "");
+    if (pricingMode) {
+      formData.append("pricingMode", pricingMode);
+    }
+    if (Array.isArray(customRates) && customRates.length > 0) {
+      formData.append("customRates", JSON.stringify(customRates));
+    }
     formData.append("category", category);
     formData.append("prestation", prestation); // sale / rent
     formData.append("city", city);
@@ -226,15 +260,14 @@ export const createPropertyAPI = async (data) => {
       });
     }
 
-    // Bdel endpoint ila kanet katsta3ml `/api/properties/add` wla 3la 7sab backend dyalk
     const response = await axiosInstance.post(
-      "/api/properties/add", 
+      "/api/properties/add",
       formData,
       {
         headers: {
-          "Content-Type": "multipart/form-data",
           Authorization: `Bearer ${accessToken}`,
         },
+        timeout: 120000,
       }
     );
 
@@ -243,7 +276,67 @@ export const createPropertyAPI = async (data) => {
     console.error("Error creating property:", error);
     throw error;
   }
-};/* ================= GET ALL PUBLIC PROPERTIES ================= */
+};/* ================= SUBMIT PUBLIC PROPERTY ================= */
+export const submitPublicPropertyAPI = async (data) => {
+  const {
+    firstName,
+    lastName,
+    title,
+    price,
+    category,
+    prestation,
+    city,
+    address,
+    surface,
+    bedrooms,
+    bathrooms,
+    pool,
+    description,
+    mainImage,
+    gallery,
+  } = data;
+
+  const formData = new FormData();
+  formData.append("firstName", firstName || "");
+  formData.append("lastName", lastName || "");
+  if (title) formData.append("title", title);
+  formData.append("price", price || "");
+  formData.append("category", category || "villa");
+  formData.append("prestation", prestation || "sale");
+  formData.append("city", city || "Marrakech");
+  formData.append("address", address || "");
+  formData.append("surface", surface || "");
+  formData.append("bedrooms", bedrooms || "");
+  formData.append("bathrooms", bathrooms || "");
+  formData.append("pool", pool ? "yes" : "no");
+  if (description) formData.append("description", description);
+
+  if (mainImage) {
+    formData.append("mainImage", mainImage);
+  }
+  if (gallery && gallery.length > 0) {
+    gallery.forEach((img) => {
+      formData.append("gallery", img);
+    });
+  }
+
+  return axiosInstance.post("/api/properties/submit", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+};
+
+/* ================= GET LAST PUBLIC PROPERTIES ================= */
+export const getLastPropertiesAPI = async () => {
+  try {
+    const response = await axiosInstance.get("/api/properties/getlastproperties");
+    return response;
+  } catch (error) {
+    console.error("Error fetching latest properties:", error);
+    throw error;
+  }
+};
+
+/* ================= GET ALL PUBLIC PROPERTIES ================= */
 export const getAllPropertiesAPI = async () => {
   try {
     const response = await axiosInstance.get("/api/properties/getallproperties");
@@ -254,10 +347,43 @@ export const getAllPropertiesAPI = async () => {
   }
 };
 
+/* ================= GET PROPERTY BY ID (ADMIN) ================= */
+export const getPropertyByIdAPI = async (id) => {
+  if (typeof window === "undefined") return;
+  const accessToken = localStorage.getItem("accessToken");
+  if (!accessToken) {
+    throw new Error("User is not logged in");
+  }
+  try {
+    const response = await axiosInstance.get(`/api/properties/id/${id}`, {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+    return response;
+  } catch (error) {
+    console.error("Error fetching property by id:", error);
+    throw error;
+  }
+};
+
 /* ================= UPDATE PROPERTY ================= */
 export const updatePropertyAPI = async (id, data) => {
+  if (typeof window === "undefined") return;
+  const accessToken = localStorage.getItem("accessToken");
+  if (!accessToken) {
+    throw new Error("User is not logged in");
+  }
   try {
-    const response = await axiosInstance.put(`/api/properties/update/${id}`, data);
+    const response = await axiosInstance.put(
+      `/api/properties/update/${id}`,
+      data,
+      {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      }
+    );
     return response;
   } catch (error) {
     console.error("Error updating property:", error);
@@ -347,4 +473,81 @@ export const acceptPropertyAPI = async (id) => {
     console.error("Error accepting property:", error);
     throw error;
   }
+};
+
+/* ================= PROPERTY AVAILABILITY CALENDAR ================= */
+export const getPropertyAvailabilityAPI = async (id) => {
+  const response = await axiosInstance.get(`/api/properties/${id}/availability`);
+  return response;
+};
+
+export const addBookedRangeAPI = async (id, data) => {
+  if (typeof window === "undefined") return;
+  const accessToken = localStorage.getItem("accessToken");
+  if (!accessToken) {
+    throw new Error("User is not logged in");
+  }
+  const response = await axiosInstance.post(
+    `/api/properties/${id}/availability`,
+    data,
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }
+  );
+  return response;
+};
+
+export const removeBookedRangeAPI = async (id, rangeId) => {
+  if (typeof window === "undefined") return;
+  const accessToken = localStorage.getItem("accessToken");
+  if (!accessToken) {
+    throw new Error("User is not logged in");
+  }
+  const response = await axiosInstance.delete(
+    `/api/properties/${id}/availability/${rangeId}`,
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }
+  );
+  return response;
+};
+
+/* ================= PROPERTY DYNAMIC CALENDAR PRICING ================= */
+export const addCustomRateAPI = async (id, data) => {
+  if (typeof window === "undefined") return;
+  const accessToken = localStorage.getItem("accessToken");
+  if (!accessToken) {
+    throw new Error("User is not logged in");
+  }
+  const response = await axiosInstance.post(
+    `/api/properties/${id}/rates`,
+    data,
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }
+  );
+  return response;
+};
+
+export const removeCustomRateAPI = async (id, rateId) => {
+  if (typeof window === "undefined") return;
+  const accessToken = localStorage.getItem("accessToken");
+  if (!accessToken) {
+    throw new Error("User is not logged in");
+  }
+  const response = await axiosInstance.delete(
+    `/api/properties/${id}/rates/${rateId}`,
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }
+  );
+  return response;
 };

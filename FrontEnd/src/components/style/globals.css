@@ -3,8 +3,53 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-warm-brown: var(--warm-brown);
+}
 
 :root {
+  --background: #F5F2EC;
+  --foreground: #29251F;
+  --card: #FCFAF6;
+  --card-foreground: #29251F;
+  --popover: #FCFAF6;
+  --popover-foreground: #29251F;
+  --primary: #927750;
+  --primary-foreground: #FFFFFF;
+  --secondary: #EDE8DF;
+  --secondary-foreground: #29251F;
+  --muted: #EDE8DF;
+  --muted-foreground: #746E64;
+  --accent: #E5DED2;
+  --accent-foreground: #29251F;
+  --destructive: #DC2626;
+  --destructive-foreground: #FFFFFF;
+  --border: #DED6C9;
+  --input: #DED6C9;
+  --ring: #927750;
+  --warm-brown: #927750;
+
   --primary-green: #4A512E;
   --primary-gold: #B68A45;
   --pure-white: #FFFFFF;
@@ -14,43 +59,38 @@
   --earth-brown: #846C4E;
 }
 
+.dark {
+  --background: #080808;
+  --foreground: #FFFFFF;
+  --card: #101010;
+  --card-foreground: #FFFFFF;
+  --popover: #111111;
+  --popover-foreground: #FFFFFF;
+  --primary: #B6A17E;
+  --primary-foreground: #080808;
+  --secondary: #151515;
+  --secondary-foreground: #FFFFFF;
+  --muted: #18181B;
+  --muted-foreground: #A1A1AA;
+  --accent: #1C1917;
+  --accent-foreground: #FFFFFF;
+  --destructive: #EF4444;
+  --destructive-foreground: #FFFFFF;
+  --border: rgba(255, 255, 255, 0.12);
+  --input: rgba(255, 255, 255, 0.12);
+  --ring: #B6A17E;
+  --warm-brown: #B6A17E;
+}
+
 @layer base {
+  * {
+    border-color: var(--border);
+  }
+
   body {
-    @apply bg-[#F7F5EF] text-[#1B1B1B];
-    font-family: 'Montserrat', sans-serif;
-  }
-
-  h1, h2, h3, h4, h5, h6 {
-    font-family: 'Inter', sans-serif;
-  }
-
-  h1 {
-    font-size: 3.5rem;
-    font-weight: 700;
-    line-height: 1.2;
-  }
-
-  h2 {
-    font-size: 2.5rem;
-    font-weight: 700;
-    line-height: 1.3;
-  }
-
-  h3 {
-    font-size: 1.875rem;
-    font-weight: 600;
-    line-height: 1.4;
-  }
-
-  h4 {
-    font-size: 1.5rem;
-    font-weight: 600;
-    line-height: 1.4;
-  }
-
-  p {
-    font-size: 1.125rem;
-    line-height: 1.7;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-jakarta), 'Montserrat', sans-serif;
   }
 
   button {

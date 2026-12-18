@@ -7,12 +7,13 @@ const userSchema = new mongoose.Schema(
       required: true,
       trim: true,
       minlength: 2,
-      maxlength: 50,
+      maxlength: 80,
     },
     email: {
       type: String,
       required: true,
       unique: true,
+      lowercase: true,
       trim: true,
       minlength: 2,
       maxlength: 100,
@@ -23,6 +24,16 @@ const userSchema = new mongoose.Schema(
       trim: true,
       minlength: 2,
       maxlength: 150,
+    },
+    role: {
+      type: String,
+      enum: ["super-admin", "admin"],
+      default: "admin",
+    },
+    status: {
+      type: String,
+      enum: ["active", "suspended"],
+      default: "active",
     },
     isadmin: {
       type: Boolean,

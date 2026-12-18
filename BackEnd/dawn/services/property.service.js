@@ -1,9 +1,11 @@
-const { Property } = require("../models/Property"); // Bdel l-path 3la 7sab fin kayn model dyalk
+const { Property } = require("../models/Property");
 
 const createProperty = async ({
   title,
   slug,
   price,
+  pricingMode,
+  customRates,
   category,
   prestation,
   city,
@@ -18,11 +20,15 @@ const createProperty = async ({
   mainImage,
   gallery,
   user,
+  ownerFirstName,
+  ownerLastName,
 }) => {
   const property = await Property.create({
     title,
     slug,
-    price,
+    price: price === undefined ? null : price,
+    pricingMode: pricingMode || (price == null ? "on_request" : "fixed"),
+    customRates: Array.isArray(customRates) ? customRates : [],
     category,
     prestation,
     city,
@@ -37,6 +43,8 @@ const createProperty = async ({
     mainImage,
     gallery,
     user,
+    ownerFirstName,
+    ownerLastName,
   });
 
   return property;

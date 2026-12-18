@@ -187,6 +187,31 @@ export const rejectblogAPI = async (id) => {
   }
 };
 
+export const generateAIBlogDraftAPI = async ({ postTitle, instructions }) => {
+  if (typeof window === "undefined") return;
+  const accessToken = localStorage.getItem("accessToken");
+  if (!accessToken) {
+    throw new Error("User is not logged in");
+  }
+
+  try {
+    const response = await axiosInstance.post(
+      "/api/blog/generate-ai-draft",
+      { postTitle, instructions },
+      {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+        timeout: 90000,
+      }
+    );
+    return response;
+  } catch (error) {
+    console.error("Error generating AI blog draft:", error);
+    throw error;
+  }
+};
+
 export const createAIBlogAPI = async (data) => {
   if (typeof window === "undefined") return;
   const accessToken = localStorage.getItem("accessToken");
@@ -228,12 +253,11 @@ export const createAIBlogAPI = async (data) => {
       formData.append("galleryMeta", JSON.stringify(galleryMeta));
     }
 
-    // ⚠️ Endpoint jdid dyal AI li qadina f l-Backend
     const response = await axiosInstance.post("/api/blog/createaiblog", formData, {
       headers: {
-        "Content-Type": "multipart/form-data",
         Authorization: `Bearer ${accessToken}`,
       },
+      timeout: 120000,
     });
 
     return response;

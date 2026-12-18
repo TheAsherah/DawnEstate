@@ -1,9 +1,9 @@
 import Script from "next/script";
-import "../components/style/globals.css"; // T2kd mn l-path dyal css
+import "../components/style/globals.css";
 import { Plus_Jakarta_Sans, Inter } from "next/font/google";
-import { ReduxProvider } from "@/redux/provider"; // Zidna Redux Provider
+import { ReduxProvider } from "@/redux/provider";
 import { ThemeProvider } from "@/components/ThemeProvider";
-import { LanguageProvider } from "@/i18n/LanguageContext";
+import ToastProvider from "@/components/ToastProvider";
 
 // Optimized Google Fonts
 const jakarta = Plus_Jakarta_Sans({
@@ -22,7 +22,7 @@ const inter = Inter({
 
 // Metadata l Dawn Estate
 export const metadata = {
-  metadataBase: new URL("https://www.dawnestate.com"),
+  metadataBase: new URL("https://dawn-estate.com"),
   title: {
     default:
       "Dawn Estate | Luxury Real Estate & Exclusive Properties in Marrakech",
@@ -50,7 +50,7 @@ export const metadata = {
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: "https://www.dawnestate.com",
+    url: "https://dawn-estate.com",
     siteName: "Dawn Estate",
     title: "Dawn Estate | Luxury Real Estate Marrakech",
     description:
@@ -79,7 +79,7 @@ export default function RootLayout({ children }) {
     "@context": "https://schema.org",
     "@type": "RealEstateAgent",
     name: "Dawn Estate",
-    url: "https://www.dawnestate.com",
+    url: "https://dawn-estate.com",
     logo: "https://www.dawnestate.com/uploads/logoooooooooo.png",
     description:
       "Premier destination for luxury real estate and exclusive properties in Marrakech.",
@@ -144,7 +144,10 @@ export default function RootLayout({ children }) {
         </Script>
 
         <ReduxProvider>
-          <ThemeProvider>{children}</ThemeProvider>
+          <ThemeProvider>
+            {children}
+            <ToastProvider />
+          </ThemeProvider>
         </ReduxProvider>
       </body>
     </html>

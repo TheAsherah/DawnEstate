@@ -1,26 +1,14 @@
-import { createSlice } from '@reduxjs/toolkit';
+import { createSlice } from "@reduxjs/toolkit";
 
-const SUPPORTED_LANGUAGES = ['en', 'fr', 'ar'];
+const SUPPORTED_LANGUAGES = ["en", "fr", "ar"];
 
-const getInitialLanguage = () => {
-  if (typeof window !== 'undefined') {
-    const savedLanguage = localStorage.getItem('dawn-estate-language');
-
-    if (SUPPORTED_LANGUAGES.includes(savedLanguage)) {
-      return savedLanguage;
-    }
-  }
-
-  return 'en';
-};
-
+// Keep SSR and initial client render identical to avoid hydration mismatch.
+// ReduxProvider syncs the saved language from localStorage in useEffect.
 const languageSlice = createSlice({
-  name: 'language',
-
+  name: "language",
   initialState: {
-    language: getInitialLanguage(),
+    language: "en",
   },
-
   reducers: {
     setLanguage: (state, action) => {
       const newLanguage = action.payload;
@@ -28,8 +16,8 @@ const languageSlice = createSlice({
       if (SUPPORTED_LANGUAGES.includes(newLanguage)) {
         state.language = newLanguage;
 
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('dawn-estate-language', newLanguage);
+        if (typeof window !== "undefined") {
+          localStorage.setItem("dawn-estate-language", newLanguage);
         }
       }
     },
@@ -37,5 +25,4 @@ const languageSlice = createSlice({
 });
 
 export const { setLanguage } = languageSlice.actions;
-
 export default languageSlice.reducer;

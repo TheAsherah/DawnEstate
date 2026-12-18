@@ -1,6 +1,0 @@
-# robots.txt for https://www.mooriagroup.com
-
-User-agent: *
-Allow: /
-
-Sitemap: https://www.mooriagroup.com/sitemap.xml
