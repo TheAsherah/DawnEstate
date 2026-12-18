@@ -35,9 +35,9 @@ import {
 } from "@/utils/propertyPricing";
 
 const WEEKDAYS = {
-  en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
-  fr: ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"],
-  ar: ["إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت", "أحد"],
+  en: ["M", "T", "W", "T", "F", "S", "S"],
+  fr: ["L", "M", "M", "J", "V", "S", "D"],
+  ar: ["ن", "ث", "ر", "خ", "ج", "س", "ح"],
 };
 
 function toDayStart(d) {
@@ -63,6 +63,7 @@ export default function AvailabilityCalendar({
   initialBookedRanges = [],
   initialCustomRates = [],
   whatsappNumber = "212762829992",
+  variant = "sidebar",
 }) {
   const mode = useSelector((state) => state.theme?.mode) || "dark";
   const language = useSelector((state) => state.lang?.language) || "en";
@@ -74,7 +75,9 @@ export default function AvailabilityCalendar({
     translations[language]?.[key] || translations.en?.[key] || key;
 
   const [isPickerOpen, setIsPickerOpen] = useState(false);
-  const [currentMonth, setCurrentMonth] = useState(() => startOfMonth(new Date()));
+  const [currentMonth, setCurrentMonth] = useState(() =>
+    startOfMonth(new Date())
+  );
   const [bookedRanges, setBookedRanges] = useState(initialBookedRanges);
   const [customRates, setCustomRates] = useState(initialCustomRates);
   const [liveBasePrice, setLiveBasePrice] = useState(basePrice);
@@ -107,7 +110,6 @@ export default function AvailabilityCalendar({
     };
   }, [propertyId]);
 
-  // Close popover when clicking outside
   useEffect(() => {
     if (!isPickerOpen) return;
     const handleClickOutside = (e) => {
@@ -190,6 +192,12 @@ export default function AvailabilityCalendar({
     year: "numeric",
   });
 
+  const shortDate = (d) =>
+    d.toLocaleDateString(dateLocale, {
+      day: "2-digit",
+      month: "short",
+    });
+
   const whatsappHref = useMemo(() => {
     if (!checkIn || !checkOut) return "#";
     const fromStr = format(checkIn, "yyyy-MM-dd");
@@ -212,132 +220,127 @@ export default function AvailabilityCalendar({
     whatsappNumber,
   ]);
 
-  const cardClass = isDark
-    ? "bg-[#101010] border-white/10 text-white"
-    : "bg-[#FCFAF6] border-[#E5DED2] text-[#29251F]";
   const borderClass = isDark ? "border-white/10" : "border-[#DED6C9]";
   const mutedClass = isDark ? "text-white/50" : "text-[#746E64]";
   const surfaceClass = isDark ? "bg-[#151515]" : "bg-[#F5F2EC]";
+  const popoverBg = isDark
+    ? "bg-[#101010] border-white/15 text-white"
+    : "bg-[#FCFAF6] border-[#DED6C9] text-[#29251F]";
+
+  const isSidebar = variant === "sidebar";
 
   return (
     <div
       ref={containerRef}
       dir={isRTL ? "rtl" : "ltr"}
-      className={`border p-8 md:p-10 space-y-6 ${cardClass}`}
+      className={isSidebar ? "space-y-4" : "border p-8 space-y-6"}
       style={{ "--brand-gold": gold }}
     >
-      {/* Header */}
-      <div className="space-y-2">
-        <div className="flex items-center gap-3" style={{ color: gold }}>
-          <CalendarIcon className="w-4 h-4" />
-          <span className="text-[10px] tracking-[0.4em] uppercase font-semibold">
-            {t("calendarSelectDatesBtn")}
-          </span>
-        </div>
-        <h3 className="text-2xl md:text-3xl font-serif">
+      {/* Subtle Label */}
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className="inline-flex items-center gap-2 text-[10px] tracking-[0.35em] uppercase font-semibold"
+          style={{ color: gold }}
+        >
+          <CalendarIcon className="w-3.5 h-3.5" />
           {t("calendarSelectDatesBtn")}
-        </h3>
-        <p className={`text-xs tracking-wider font-light ${mutedClass}`}>
-          {t("calendarPriceVariesHint")}
-        </p>
+        </span>
+        {(checkIn || checkOut) && (
+          <button
+            type="button"
+            onClick={() => {
+              setCheckIn(null);
+              setCheckOut(null);
+              setOverlapWarning("");
+            }}
+            className={`inline-flex items-center gap-1 text-[9px] uppercase tracking-widest ${mutedClass} hover:text-[var(--brand-gold)] cursor-pointer`}
+          >
+            <X className="w-3 h-3" />
+            {t("calendarClearDates")}
+          </button>
+        )}
       </div>
 
-      {/* Compact Check-in / Check-out Date Selector Button */}
+      {/* Modern Split Check-In / Check-Out Pill */}
       <div className="relative">
-        <div className={`grid grid-cols-1 sm:grid-cols-2 border ${borderClass}`}>
+        <div
+          className={`grid grid-cols-2 rounded-xl overflow-hidden border transition-all ${
+            isPickerOpen ? "border-[var(--brand-gold)] shadow-sm" : borderClass
+          } ${surfaceClass}`}
+        >
           <button
             type="button"
             onClick={() => setIsPickerOpen((open) => !open)}
-            className={`p-5 text-left transition-colors cursor-pointer flex items-center justify-between gap-4 border-b sm:border-b-0 sm:border-r ${borderClass} ${surfaceClass} hover:border-[var(--brand-gold)]`}
+            className={`px-4 py-3.5 text-left transition-colors cursor-pointer border-r ${borderClass} hover:bg-black/5 dark:hover:bg-white/5`}
           >
-            <div>
-              <span
-                className="block text-[9px] uppercase tracking-[0.3em] font-semibold mb-1"
-                style={{ color: gold }}
-              >
-                {t("calendarCheckIn")}
-              </span>
-              <span className="font-serif text-base">
-                {checkIn
-                  ? checkIn.toLocaleDateString(dateLocale)
-                  : t("calendarSelectDate")}
-              </span>
-            </div>
-            <CalendarIcon className={`w-4 h-4 shrink-0 ${mutedClass}`} />
+            <span
+              className="block text-[9px] uppercase tracking-[0.25em] font-semibold mb-0.5"
+              style={{ color: gold }}
+            >
+              {t("calendarCheckIn")}
+            </span>
+            <span className="block font-serif text-sm truncate">
+              {checkIn ? shortDate(checkIn) : t("calendarSelectDate")}
+            </span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsPickerOpen((open) => !open)}
-            className={`p-5 text-left transition-colors cursor-pointer flex items-center justify-between gap-4 ${surfaceClass} hover:border-[var(--brand-gold)]`}
+            className="px-4 py-3.5 text-left transition-colors cursor-pointer hover:bg-black/5 dark:hover:bg-white/5"
           >
-            <div>
-              <span
-                className="block text-[9px] uppercase tracking-[0.3em] font-semibold mb-1"
-                style={{ color: gold }}
-              >
-                {t("calendarCheckOut")}
-              </span>
-              <span className="font-serif text-base">
-                {checkOut
-                  ? checkOut.toLocaleDateString(dateLocale)
-                  : t("calendarSelectDate")}
-              </span>
-            </div>
-            <CalendarIcon className={`w-4 h-4 shrink-0 ${mutedClass}`} />
+            <span
+              className="block text-[9px] uppercase tracking-[0.25em] font-semibold mb-0.5"
+              style={{ color: gold }}
+            >
+              {t("calendarCheckOut")}
+            </span>
+            <span className="block font-serif text-sm truncate">
+              {checkOut ? shortDate(checkOut) : t("calendarSelectDate")}
+            </span>
           </button>
         </div>
 
-        {/* Collapsible Date Picker Popover (Booked / Blocked days hidden & unselectable) */}
+        {/* Sleek Collapsible Calendar Popover */}
         {isPickerOpen && (
           <div
-            className={`mt-3 border p-5 sm:p-6 space-y-5 shadow-2xl ${cardClass}`}
+            className={`mt-2.5 rounded-xl border p-4 space-y-3.5 shadow-2xl ${popoverBg}`}
           >
-            {/* Month Switcher */}
+            {/* Month Header */}
             <div
-              className={`flex items-center justify-between pb-3 border-b ${borderClass}`}
+              className={`flex items-center justify-between pb-2.5 border-b ${borderClass}`}
             >
               <button
                 type="button"
                 onClick={() => setCurrentMonth((m) => subMonths(m, 1))}
                 aria-label="Previous month"
-                className={`p-2 border transition-colors cursor-pointer ${borderClass} hover:border-[var(--brand-gold)]`}
+                className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${borderClass} hover:border-[var(--brand-gold)]`}
               >
                 <ChevronLeft
-                  className={`w-4 h-4 ${isRTL ? "rotate-180" : ""}`}
+                  className={`w-3.5 h-3.5 ${isRTL ? "rotate-180" : ""}`}
                 />
               </button>
 
-              <h4 className="text-base font-serif capitalize">{monthHeading}</h4>
+              <h4 className="text-sm font-serif capitalize">{monthHeading}</h4>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setCurrentMonth((m) => addMonths(m, 1))}
-                  aria-label="Next month"
-                  className={`p-2 border transition-colors cursor-pointer ${borderClass} hover:border-[var(--brand-gold)]`}
-                >
-                  <ChevronRight
-                    className={`w-4 h-4 ${isRTL ? "rotate-180" : ""}`}
-                  />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsPickerOpen(false)}
-                  aria-label="Close calendar"
-                  className={`p-2 border transition-colors cursor-pointer ${borderClass} hover:border-[var(--brand-gold)]`}
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setCurrentMonth((m) => addMonths(m, 1))}
+                aria-label="Next month"
+                className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${borderClass} hover:border-[var(--brand-gold)]`}
+              >
+                <ChevronRight
+                  className={`w-3.5 h-3.5 ${isRTL ? "rotate-180" : ""}`}
+                />
+              </button>
             </div>
 
-            {/* Weekday Grid */}
-            <div className="grid grid-cols-7 gap-1.5 text-center">
-              {(WEEKDAYS[language] || WEEKDAYS.en).map((w) => (
+            {/* Compact Day Grid */}
+            <div className="grid grid-cols-7 gap-1 text-center">
+              {(WEEKDAYS[language] || WEEKDAYS.en).map((w, idx) => (
                 <div
-                  key={w}
-                  className={`text-[10px] uppercase tracking-widest py-1.5 font-medium ${mutedClass}`}
+                  key={`${w}-${idx}`}
+                  className={`text-[9px] uppercase tracking-wider py-1 font-medium ${mutedClass}`}
                 >
                   {w}
                 </div>
@@ -367,7 +370,7 @@ export default function AvailabilityCalendar({
                 if (!inMonth) {
                   cellStyle = "opacity-0 pointer-events-none border-transparent";
                 } else if (isPast || unavailable) {
-                  // Booked & blocked days are silently hidden/disabled (never marked red/amber)
+                  // Booked & blocked days silently disabled and never highlighted
                   cellStyle =
                     "opacity-20 border-transparent cursor-not-allowed pointer-events-none";
                 } else if (isStart || isEnd) {
@@ -379,7 +382,7 @@ export default function AvailabilityCalendar({
                 } else {
                   cellStyle = isDark
                     ? "border-white/10 hover:border-[#B6A17E] text-white cursor-pointer"
-                    : "border-[#DED6C9] hover:border-[#927750] text-[#29251F] cursor-pointer";
+                    : "border-[#E5DED2] hover:border-[#927750] text-[#29251F] cursor-pointer";
                 }
 
                 return (
@@ -393,12 +396,12 @@ export default function AvailabilityCalendar({
                         ? { backgroundColor: gold, borderColor: gold }
                         : undefined
                     }
-                    className={`h-11 sm:h-12 border text-xs transition-all flex flex-col items-center justify-center leading-tight ${cellStyle}`}
+                    className={`h-10 rounded-lg border text-[11px] transition-all flex flex-col items-center justify-center leading-none ${cellStyle}`}
                   >
                     <span>{format(day, "d")}</span>
                     {!disabled && dayRate.price !== null && (
                       <span
-                        className={`text-[9px] mt-0.5 tracking-tight ${
+                        className={`text-[8px] mt-1 tracking-tight ${
                           isStart || isEnd
                             ? "text-white/90"
                             : dayRate.isCustom
@@ -418,66 +421,48 @@ export default function AvailabilityCalendar({
                 );
               })}
             </div>
-
-            <p className={`text-[11px] ${mutedClass}`}>
-              {t("calendarUnavailableDatesNote")}
-            </p>
           </div>
         )}
       </div>
 
       {/* Overlap Warning */}
       {overlapWarning && (
-        <div className="p-4 border border-red-500/40 bg-red-500/10 text-red-400 text-xs">
+        <div className="p-3 rounded-xl border border-red-500/40 bg-red-500/10 text-red-400 text-[11px]">
           {overlapWarning}
         </div>
       )}
 
-      {/* Full Stay Price Breakdown + Book via WhatsApp */}
+      {/* Calculated Full Stay Total + Instant Book CTA */}
       {checkIn && checkOut && (
-        <div className={`border p-6 space-y-5 ${borderClass} ${surfaceClass}`}>
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-1">
-              <span
-                className={`block text-[10px] uppercase tracking-[0.3em] ${mutedClass}`}
-              >
-                {t("calendarFullStayPrice")} ({nights}{" "}
-                {nights === 1 ? t("calendarNight") : t("calendarNights")})
-              </span>
-              <p
-                className="text-2xl sm:text-3xl font-serif font-semibold"
-                style={{ color: gold }}
-              >
-                {stayPricing.total !== null
-                  ? `${stayPricing.total.toLocaleString()} MAD`
-                  : t("priceOnRequest")}
-              </p>
-              {stayPricing.hasUnpricedNights && (
-                <p className={`text-xs ${mutedClass}`}>
-                  {t("calendarSomeNightsOnRequest")}
-                </p>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                setCheckIn(null);
-                setCheckOut(null);
-                setOverlapWarning("");
-              }}
-              className={`inline-flex items-center gap-1.5 text-[10px] uppercase tracking-widest ${mutedClass} hover:text-[var(--brand-gold)] cursor-pointer`}
+        <div
+          className={`rounded-xl border p-4 space-y-3.5 ${borderClass} ${surfaceClass}`}
+        >
+          <div className="flex items-baseline justify-between gap-3">
+            <span className={`text-[10px] uppercase tracking-[0.2em] ${mutedClass}`}>
+              {t("calendarFullStayPrice")} · {nights}{" "}
+              {nights === 1 ? t("calendarNight") : t("calendarNights")}
+            </span>
+            <span
+              className="text-lg font-serif font-semibold whitespace-nowrap"
+              style={{ color: gold }}
             >
-              <X className="w-3.5 h-3.5" />
-              {t("calendarClearDates")}
-            </button>
+              {stayPricing.total !== null
+                ? `${stayPricing.total.toLocaleString()} MAD`
+                : t("priceOnRequest")}
+            </span>
           </div>
+
+          {stayPricing.hasUnpricedNights && (
+            <p className={`text-[11px] leading-snug ${mutedClass}`}>
+              {t("calendarSomeNightsOnRequest")}
+            </p>
+          )}
 
           <a
             href={whatsappHref}
             target="_blank"
             rel="noreferrer"
-            className="w-full py-4 text-white text-[10px] tracking-[0.4em] uppercase font-bold transition-opacity hover:opacity-90 flex items-center justify-center gap-3"
+            className="w-full py-3.5 rounded-xl text-white text-[10px] tracking-[0.35em] uppercase font-bold transition-opacity hover:opacity-90 flex items-center justify-center gap-2.5 shadow-md"
             style={{ backgroundColor: gold }}
           >
             <MessageCircle className="w-4 h-4" />

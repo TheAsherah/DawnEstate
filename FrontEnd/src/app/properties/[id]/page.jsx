@@ -210,28 +210,12 @@ export default async function PropertyDetailPage({ params }) {
                 dangerouslySetInnerHTML={{ __html: property.description }}
               />
             </div>
-
-            {/* Short-Term Rental Availability & Dynamic Pricing Calendar */}
-            {(property.prestation === "rent" ||
-              property.category === "daily-renting" ||
-              property.pricingMode === "calendar") &&
-              !isUnavailable && (
-                <AvailabilityCalendar
-                  propertyId={property._id}
-                  propertyTitle={property.title}
-                  propertyCity={property.city || "Marrakech"}
-                  basePrice={property.price ?? null}
-                  initialBookedRanges={property.bookedRanges || []}
-                  initialCustomRates={property.customRates || []}
-                  whatsappNumber={whatsappNumber}
-                />
-              )}
           </div>
 
-          {/* Sidebar / Contact */}
+          {/* Sidebar / Contact & Stay Date Estimator */}
           <div className="lg:col-span-4">
-            <div className="sticky top-32 space-y-12 bg-card border border-border p-12 rounded-2xl shadow-xl">
-              <div className="space-y-4">
+            <div className="sticky top-28 space-y-8 bg-card border border-border p-8 sm:p-10 rounded-2xl shadow-xl">
+              <div className="space-y-3">
                 <span className="text-warm-brown text-[10px] tracking-[0.4em] uppercase font-medium">
                   INQUIRY PRICE
                 </span>
@@ -247,7 +231,26 @@ export default async function PropertyDetailPage({ params }) {
                 </p>
               </div>
 
-              <div className="pt-12 border-t border-border space-y-8">
+              {/* Integrated Modern Stay Date Selector & Full-Stay Price Calculator */}
+              {(property.prestation === "rent" ||
+                property.category === "daily-renting" ||
+                property.pricingMode === "calendar") &&
+                !isUnavailable && (
+                  <div className="pt-6 border-t border-border">
+                    <AvailabilityCalendar
+                      propertyId={property._id}
+                      propertyTitle={property.title}
+                      propertyCity={property.city || "Marrakech"}
+                      basePrice={property.price ?? null}
+                      initialBookedRanges={property.bookedRanges || []}
+                      initialCustomRates={property.customRates || []}
+                      whatsappNumber={whatsappNumber}
+                      variant="sidebar"
+                    />
+                  </div>
+                )}
+
+              <div className="pt-6 border-t border-border space-y-6">
                 <div className="flex items-center gap-6">
                   <div className="w-16 h-16 bg-muted flex items-center justify-center border border-border rounded-xl">
                     <User className="w-8 h-8 text-warm-brown" />
