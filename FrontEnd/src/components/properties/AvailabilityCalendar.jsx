@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useRef } from "react";
 import { useSelector } from "react-redux";
 import {
   ChevronLeft,
@@ -73,6 +73,7 @@ export default function AvailabilityCalendar({
   const t = (key) =>
     translations[language]?.[key] || translations.en?.[key] || key;
 
+  const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [currentMonth, setCurrentMonth] = useState(() => startOfMonth(new Date()));
   const [bookedRanges, setBookedRanges] = useState(initialBookedRanges);
   const [customRates, setCustomRates] = useState(initialCustomRates);
@@ -80,6 +81,7 @@ export default function AvailabilityCalendar({
   const [checkIn, setCheckIn] = useState(null);
   const [checkOut, setCheckOut] = useState(null);
   const [overlapWarning, setOverlapWarning] = useState("");
+  const containerRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -98,12 +100,24 @@ export default function AvailabilityCalendar({
         }
       })
       .catch(() => {
-        // Keep initial SSR booked ranges / rates if live refresh fails
+        // Keep initial SSR ranges & rates if live refresh fails
       });
     return () => {
       active = false;
     };
   }, [propertyId]);
+
+  // Close popover when clicking outside
+  useEffect(() => {
+    if (!isPickerOpen) return;
+    const handleClickOutside = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        setIsPickerOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isPickerOpen]);
 
   const normalizedRanges = useMemo(
     () => (bookedRanges || []).map(normalizeRange),
@@ -117,19 +131,19 @@ export default function AvailabilityCalendar({
 
   const today = useMemo(() => startOfDay(new Date()), []);
 
-  const getDayBooking = (day) => {
+  const isDayUnavailable = (day) => {
     const d = toDayStart(day);
-    return normalizedRanges.find((r) => d >= r.start && d <= r.end) || null;
+    return normalizedRanges.some((r) => d >= r.start && d <= r.end);
   };
 
   const rangeHasConflict = (start, end) => {
     const days = eachDayOfInterval({ start, end });
-    return days.some((d) => Boolean(getDayBooking(d)));
+    return days.some((d) => isDayUnavailable(d));
   };
 
   const handleDayClick = (day) => {
     setOverlapWarning("");
-    if (isBefore(day, today) || getDayBooking(day)) return;
+    if (isBefore(day, today) || isDayUnavailable(day)) return;
 
     if (!checkIn || (checkIn && checkOut)) {
       setCheckIn(day);
@@ -149,6 +163,7 @@ export default function AvailabilityCalendar({
     }
 
     setCheckOut(day);
+    setIsPickerOpen(false);
   };
 
   const calendarDays = useMemo(() => {
@@ -181,24 +196,34 @@ export default function AvailabilityCalendar({
     const toStr = format(checkOut, "yyyy-MM-dd");
     const totalPart =
       stayPricing.total !== null
-        ? ` — Estimated total: ${stayPricing.total.toLocaleString()} MAD`
+        ? ` — ${stayPricing.total.toLocaleString()} MAD`
         : " — Price on request";
     const msg = `Hello Dawn Estate, I would like to book "${propertyTitle}" (${propertyCity}) from ${fromStr} to ${toStr} (${nights} ${
       nights === 1 ? "night" : "nights"
     }${totalPart}).`;
     return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(msg)}`;
-  }, [checkIn, checkOut, propertyTitle, propertyCity, nights, stayPricing.total, whatsappNumber]);
+  }, [
+    checkIn,
+    checkOut,
+    propertyTitle,
+    propertyCity,
+    nights,
+    stayPricing.total,
+    whatsappNumber,
+  ]);
 
   const cardClass = isDark
     ? "bg-[#101010] border-white/10 text-white"
     : "bg-[#FCFAF6] border-[#E5DED2] text-[#29251F]";
   const borderClass = isDark ? "border-white/10" : "border-[#DED6C9]";
   const mutedClass = isDark ? "text-white/50" : "text-[#746E64]";
+  const surfaceClass = isDark ? "bg-[#151515]" : "bg-[#F5F2EC]";
 
   return (
     <div
+      ref={containerRef}
       dir={isRTL ? "rtl" : "ltr"}
-      className={`border p-8 md:p-10 space-y-8 ${cardClass}`}
+      className={`border p-8 md:p-10 space-y-6 ${cardClass}`}
       style={{ "--brand-gold": gold }}
     >
       {/* Header */}
@@ -206,153 +231,199 @@ export default function AvailabilityCalendar({
         <div className="flex items-center gap-3" style={{ color: gold }}>
           <CalendarIcon className="w-4 h-4" />
           <span className="text-[10px] tracking-[0.4em] uppercase font-semibold">
-            {t("calendarTitle")}
+            {t("calendarSelectDatesBtn")}
           </span>
         </div>
-        <h3 className="text-2xl md:text-3xl font-serif">{t("calendarTitle")}</h3>
+        <h3 className="text-2xl md:text-3xl font-serif">
+          {t("calendarSelectDatesBtn")}
+        </h3>
         <p className={`text-xs tracking-wider font-light ${mutedClass}`}>
-          {t("calendarSubtitle")}
+          {t("calendarPriceVariesHint")}
         </p>
       </div>
 
-      {/* Month Switcher */}
-      <div className={`flex items-center justify-between pb-4 border-b ${borderClass}`}>
-        <button
-          type="button"
-          onClick={() => setCurrentMonth((m) => subMonths(m, 1))}
-          aria-label="Previous month"
-          className={`p-2.5 border transition-colors cursor-pointer ${borderClass} hover:border-[var(--brand-gold)]`}
-        >
-          <ChevronLeft className={`w-4 h-4 ${isRTL ? "rotate-180" : ""}`} />
-        </button>
-
-        <h4 className="text-lg font-serif capitalize">{monthHeading}</h4>
-
-        <button
-          type="button"
-          onClick={() => setCurrentMonth((m) => addMonths(m, 1))}
-          aria-label="Next month"
-          className={`p-2.5 border transition-colors cursor-pointer ${borderClass} hover:border-[var(--brand-gold)]`}
-        >
-          <ChevronRight className={`w-4 h-4 ${isRTL ? "rotate-180" : ""}`} />
-        </button>
-      </div>
-
-      {/* Weekday Labels */}
-      <div className="grid grid-cols-7 gap-1.5 text-center">
-        {(WEEKDAYS[language] || WEEKDAYS.en).map((w) => (
-          <div
-            key={w}
-            className={`text-[10px] uppercase tracking-widest py-2 font-medium ${mutedClass}`}
+      {/* Compact Check-in / Check-out Date Selector Button */}
+      <div className="relative">
+        <div className={`grid grid-cols-1 sm:grid-cols-2 border ${borderClass}`}>
+          <button
+            type="button"
+            onClick={() => setIsPickerOpen((open) => !open)}
+            className={`p-5 text-left transition-colors cursor-pointer flex items-center justify-between gap-4 border-b sm:border-b-0 sm:border-r ${borderClass} ${surfaceClass} hover:border-[var(--brand-gold)]`}
           >
-            {w}
-          </div>
-        ))}
+            <div>
+              <span
+                className="block text-[9px] uppercase tracking-[0.3em] font-semibold mb-1"
+                style={{ color: gold }}
+              >
+                {t("calendarCheckIn")}
+              </span>
+              <span className="font-serif text-base">
+                {checkIn
+                  ? checkIn.toLocaleDateString(dateLocale)
+                  : t("calendarSelectDate")}
+              </span>
+            </div>
+            <CalendarIcon className={`w-4 h-4 shrink-0 ${mutedClass}`} />
+          </button>
 
-        {/* Day Cells */}
-        {calendarDays.map((day) => {
-          const inMonth = isSameMonth(day, currentMonth);
-          const isPast = isBefore(day, today);
-          const booking = getDayBooking(day);
-          const isBooked = booking?.type === "booked";
-          const isBlocked = booking?.type === "blocked";
-          const isStart = checkIn && isSameDay(day, checkIn);
-          const isEnd = checkOut && isSameDay(day, checkOut);
-          const isInRange =
-            checkIn &&
-            checkOut &&
-            isAfter(day, checkIn) &&
-            isBefore(day, checkOut);
+          <button
+            type="button"
+            onClick={() => setIsPickerOpen((open) => !open)}
+            className={`p-5 text-left transition-colors cursor-pointer flex items-center justify-between gap-4 ${surfaceClass} hover:border-[var(--brand-gold)]`}
+          >
+            <div>
+              <span
+                className="block text-[9px] uppercase tracking-[0.3em] font-semibold mb-1"
+                style={{ color: gold }}
+              >
+                {t("calendarCheckOut")}
+              </span>
+              <span className="font-serif text-base">
+                {checkOut
+                  ? checkOut.toLocaleDateString(dateLocale)
+                  : t("calendarSelectDate")}
+              </span>
+            </div>
+            <CalendarIcon className={`w-4 h-4 shrink-0 ${mutedClass}`} />
+          </button>
+        </div>
 
-          const disabled = isPast || Boolean(booking) || !inMonth;
-
-          let cellStyle = "";
-          if (!inMonth) {
-            cellStyle = "opacity-20 cursor-default border-transparent";
-          } else if (isBooked) {
-            cellStyle =
-              "bg-red-600/20 border-red-500/40 text-red-400 line-through cursor-not-allowed";
-          } else if (isBlocked) {
-            cellStyle =
-              "bg-amber-600/20 border-amber-500/40 text-amber-500 line-through cursor-not-allowed";
-          } else if (isPast) {
-            cellStyle = "opacity-30 cursor-not-allowed border-transparent";
-          } else if (isStart || isEnd) {
-            cellStyle = "text-white font-bold cursor-pointer";
-          } else if (isInRange) {
-            cellStyle = isDark
-              ? "bg-[#B6A17E]/25 border-[#B6A17E]/50 text-white cursor-pointer"
-              : "bg-[#927750]/20 border-[#927750]/50 text-[#29251F] cursor-pointer";
-          } else {
-            cellStyle = isDark
-              ? "border-white/10 hover:border-[#B6A17E] text-white cursor-pointer"
-              : "border-[#DED6C9] hover:border-[#927750] text-[#29251F] cursor-pointer";
-          }
-
-          const dayRate = getRateForDate(day, normalizedRates, liveBasePrice);
-
-          return (
-            <button
-              key={day.toISOString()}
-              type="button"
-              disabled={disabled}
-              onClick={() => handleDayClick(day)}
-              title={
-                inMonth && !booking && dayRate.price !== null
-                  ? `${dayRate.label ? `${dayRate.label} · ` : ""}${dayRate.price.toLocaleString()} MAD`
-                  : undefined
-              }
-              style={
-                isStart || isEnd
-                  ? { backgroundColor: gold, borderColor: gold }
-                  : undefined
-              }
-              className={`h-12 sm:h-14 border text-xs transition-all flex flex-col items-center justify-center leading-tight ${cellStyle}`}
+        {/* Collapsible Date Picker Popover (Booked / Blocked days hidden & unselectable) */}
+        {isPickerOpen && (
+          <div
+            className={`mt-3 border p-5 sm:p-6 space-y-5 shadow-2xl ${cardClass}`}
+          >
+            {/* Month Switcher */}
+            <div
+              className={`flex items-center justify-between pb-3 border-b ${borderClass}`}
             >
-              <span>{format(day, "d")}</span>
-              {inMonth && !isPast && !booking && dayRate.price !== null && (
-                <span
-                  className={`text-[9px] mt-0.5 tracking-tight ${
-                    isStart || isEnd
-                      ? "text-white/90"
-                      : dayRate.isCustom
-                      ? "font-semibold"
-                      : mutedClass
-                  }`}
-                  style={
-                    !(isStart || isEnd) && dayRate.isCustom
-                      ? { color: gold }
-                      : undefined
-                  }
-                >
-                  {formatCompactPrice(dayRate.price)}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+              <button
+                type="button"
+                onClick={() => setCurrentMonth((m) => subMonths(m, 1))}
+                aria-label="Previous month"
+                className={`p-2 border transition-colors cursor-pointer ${borderClass} hover:border-[var(--brand-gold)]`}
+              >
+                <ChevronLeft
+                  className={`w-4 h-4 ${isRTL ? "rotate-180" : ""}`}
+                />
+              </button>
 
-      {/* Legend */}
-      <div
-        className={`flex flex-wrap items-center gap-6 pt-4 border-t text-[10px] uppercase tracking-widest ${borderClass} ${mutedClass}`}
-      >
-        <span className="inline-flex items-center gap-2">
-          <span className={`w-3 h-3 border ${borderClass}`} />
-          {t("calendarAvailable")}
-        </span>
-        <span className="inline-flex items-center gap-2">
-          <span className="w-3 h-3 bg-red-600/30 border border-red-500/50" />
-          {t("calendarBooked")}
-        </span>
-        <span className="inline-flex items-center gap-2">
-          <span className="w-3 h-3 bg-amber-600/30 border border-amber-500/50" />
-          {t("calendarBlocked")}
-        </span>
-        <span className="inline-flex items-center gap-2">
-          <span className="w-3 h-3" style={{ backgroundColor: gold }} />
-          {t("calendarSelected")}
-        </span>
+              <h4 className="text-base font-serif capitalize">{monthHeading}</h4>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCurrentMonth((m) => addMonths(m, 1))}
+                  aria-label="Next month"
+                  className={`p-2 border transition-colors cursor-pointer ${borderClass} hover:border-[var(--brand-gold)]`}
+                >
+                  <ChevronRight
+                    className={`w-4 h-4 ${isRTL ? "rotate-180" : ""}`}
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsPickerOpen(false)}
+                  aria-label="Close calendar"
+                  className={`p-2 border transition-colors cursor-pointer ${borderClass} hover:border-[var(--brand-gold)]`}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Weekday Grid */}
+            <div className="grid grid-cols-7 gap-1.5 text-center">
+              {(WEEKDAYS[language] || WEEKDAYS.en).map((w) => (
+                <div
+                  key={w}
+                  className={`text-[10px] uppercase tracking-widest py-1.5 font-medium ${mutedClass}`}
+                >
+                  {w}
+                </div>
+              ))}
+
+              {calendarDays.map((day) => {
+                const inMonth = isSameMonth(day, currentMonth);
+                const isPast = isBefore(day, today);
+                const unavailable = isDayUnavailable(day);
+                const disabled = !inMonth || isPast || unavailable;
+
+                const isStart = checkIn && isSameDay(day, checkIn);
+                const isEnd = checkOut && isSameDay(day, checkOut);
+                const isInRange =
+                  checkIn &&
+                  checkOut &&
+                  isAfter(day, checkIn) &&
+                  isBefore(day, checkOut);
+
+                const dayRate = getRateForDate(
+                  day,
+                  normalizedRates,
+                  liveBasePrice
+                );
+
+                let cellStyle = "";
+                if (!inMonth) {
+                  cellStyle = "opacity-0 pointer-events-none border-transparent";
+                } else if (isPast || unavailable) {
+                  // Booked & blocked days are silently hidden/disabled (never marked red/amber)
+                  cellStyle =
+                    "opacity-20 border-transparent cursor-not-allowed pointer-events-none";
+                } else if (isStart || isEnd) {
+                  cellStyle = "text-white font-bold cursor-pointer";
+                } else if (isInRange) {
+                  cellStyle = isDark
+                    ? "bg-[#B6A17E]/25 border-[#B6A17E]/50 text-white cursor-pointer"
+                    : "bg-[#927750]/20 border-[#927750]/50 text-[#29251F] cursor-pointer";
+                } else {
+                  cellStyle = isDark
+                    ? "border-white/10 hover:border-[#B6A17E] text-white cursor-pointer"
+                    : "border-[#DED6C9] hover:border-[#927750] text-[#29251F] cursor-pointer";
+                }
+
+                return (
+                  <button
+                    key={day.toISOString()}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => handleDayClick(day)}
+                    style={
+                      isStart || isEnd
+                        ? { backgroundColor: gold, borderColor: gold }
+                        : undefined
+                    }
+                    className={`h-11 sm:h-12 border text-xs transition-all flex flex-col items-center justify-center leading-tight ${cellStyle}`}
+                  >
+                    <span>{format(day, "d")}</span>
+                    {!disabled && dayRate.price !== null && (
+                      <span
+                        className={`text-[9px] mt-0.5 tracking-tight ${
+                          isStart || isEnd
+                            ? "text-white/90"
+                            : dayRate.isCustom
+                            ? "font-semibold"
+                            : mutedClass
+                        }`}
+                        style={
+                          !(isStart || isEnd) && dayRate.isCustom
+                            ? { color: gold }
+                            : undefined
+                        }
+                      >
+                        {formatCompactPrice(dayRate.price)}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <p className={`text-[11px] ${mutedClass}`}>
+              {t("calendarUnavailableDatesNote")}
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Overlap Warning */}
@@ -362,54 +433,29 @@ export default function AvailabilityCalendar({
         </div>
       )}
 
-      {/* Selected Summary + WhatsApp Inquiry */}
-      {checkIn && (
-        <div className={`border p-6 space-y-5 ${borderClass}`}>
+      {/* Full Stay Price Breakdown + Book via WhatsApp */}
+      {checkIn && checkOut && (
+        <div className={`border p-6 space-y-5 ${borderClass} ${surfaceClass}`}>
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-6 text-xs">
-              <div>
-                <span className={`block text-[9px] uppercase tracking-widest ${mutedClass}`}>
-                  {t("calendarCheckIn")}
-                </span>
-                <span className="font-serif text-base">
-                  {checkIn.toLocaleDateString(dateLocale)}
-                </span>
-              </div>
-              {checkOut && (
-                <>
-                  <div>
-                    <span className={`block text-[9px] uppercase tracking-widest ${mutedClass}`}>
-                      {t("calendarCheckOut")}
-                    </span>
-                    <span className="font-serif text-base">
-                      {checkOut.toLocaleDateString(dateLocale)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className={`block text-[9px] uppercase tracking-widest ${mutedClass}`}>
-                      {nights === 1 ? t("calendarNight") : t("calendarNights")}
-                    </span>
-                    <span
-                      className="font-serif text-base font-semibold"
-                      style={{ color: gold }}
-                    >
-                      {nights}
-                    </span>
-                  </div>
-                  <div>
-                    <span className={`block text-[9px] uppercase tracking-widest ${mutedClass}`}>
-                      {t("calendarEstimatedTotal")}
-                    </span>
-                    <span
-                      className="font-serif text-base font-semibold"
-                      style={{ color: gold }}
-                    >
-                      {stayPricing.total !== null
-                        ? `${stayPricing.total.toLocaleString()} MAD`
-                        : t("priceOnRequest")}
-                    </span>
-                  </div>
-                </>
+            <div className="space-y-1">
+              <span
+                className={`block text-[10px] uppercase tracking-[0.3em] ${mutedClass}`}
+              >
+                {t("calendarFullStayPrice")} ({nights}{" "}
+                {nights === 1 ? t("calendarNight") : t("calendarNights")})
+              </span>
+              <p
+                className="text-2xl sm:text-3xl font-serif font-semibold"
+                style={{ color: gold }}
+              >
+                {stayPricing.total !== null
+                  ? `${stayPricing.total.toLocaleString()} MAD`
+                  : t("priceOnRequest")}
+              </p>
+              {stayPricing.hasUnpricedNights && (
+                <p className={`text-xs ${mutedClass}`}>
+                  {t("calendarSomeNightsOnRequest")}
+                </p>
               )}
             </div>
 
@@ -427,18 +473,16 @@ export default function AvailabilityCalendar({
             </button>
           </div>
 
-          {checkOut && (
-            <a
-              href={whatsappHref}
-              target="_blank"
-              rel="noreferrer"
-              className="w-full py-4 text-white text-[10px] tracking-[0.4em] uppercase font-bold transition-opacity hover:opacity-90 flex items-center justify-center gap-3"
-              style={{ backgroundColor: gold }}
-            >
-              <MessageCircle className="w-4 h-4" />
-              {t("calendarRequestDates")}
-            </a>
-          )}
+          <a
+            href={whatsappHref}
+            target="_blank"
+            rel="noreferrer"
+            className="w-full py-4 text-white text-[10px] tracking-[0.4em] uppercase font-bold transition-opacity hover:opacity-90 flex items-center justify-center gap-3"
+            style={{ backgroundColor: gold }}
+          >
+            <MessageCircle className="w-4 h-4" />
+            {t("calendarRequestDates")}
+          </a>
         </div>
       )}
     </div>
