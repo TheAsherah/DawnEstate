@@ -12,6 +12,7 @@ const {
   getblogsitemapCtrl,
   updateblogCTRL,
   createAIBlogCtrl,
+  generateAIBlogDraftCtrl,
 } = require("../controllers/blogcontroller");
 const { verifyToken } = require("../middlewares/authMiddleware");
 const router = express.Router();
@@ -30,6 +31,7 @@ router.get("/getallblogs", getallBlogsCtrl);
 router.get("/:slug", getSingleBlogCtrl);
 
 router.use(verifyToken);
+router.post("/generate-ai-draft", generateAIBlogDraftCtrl);
 router.post(
   "/createaiblog",
   upload.fields([
